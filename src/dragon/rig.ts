@@ -1,14 +1,7 @@
 import * as THREE from 'three';
+import { ramp, type DragonShape, type Joint } from './shapes';
 
-/**
- * The model file has no skeleton, so we build one here.
- * All positions are in the model's own units: x = side, y = up, z = forward.
- */
-export interface Joint {
-  y: number;
-  z: number;
-}
-
+/** The model files have no skeleton, so we build one here from the dragon's shape. */
 export interface Leg {
   upper: THREE.Bone;
   lower: THREE.Bone;
@@ -28,24 +21,10 @@ export interface Rig {
   legs: Leg[];
   geometry: THREE.BufferGeometry;
   headPlace: THREE.Vector3;
+  shape: DragonShape;
 }
 
-const FRONT = { hip: { y: 3.5, z: 1.1 }, knee: { y: 2.1, z: 0.7 }, ankle: { y: 0.75, z: 1.9 } };
-const BACK = { hip: { y: 3.4, z: -2.9 }, knee: { y: 2.0, z: -3.9 }, ankle: { y: 0.75, z: -3.0 } };
-const LEG_X = 1.5;
-const BODY = new THREE.Vector3(0, 3.8, -1);
-const NECK = new THREE.Vector3(0, 5.2, 2.2);
-const HEAD = new THREE.Vector3(0, 8.0, 3.0);
-const TAIL_Z = [-4.2, -6.4, -8.8];
-const TAIL_Y = [3.2, 2.2, 2.0];
-
-/** 0 before `from`, 1 after `to`, smooth in between. Works in both directions. */
-function ramp(from: number, to: number, value: number): number {
-  const t = THREE.MathUtils.clamp((value - from) / (to - from), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-export function buildRig(model: THREE.Object3D): Rig {
+export function buildRig(model: THREE.Object3D, shape: DragonShape): Rig {
   let mesh: THREE.Mesh | undefined;
   model.traverse((child) => {
     if (child instanceof THREE.Mesh) mesh = child;
@@ -65,22 +44,24 @@ export function buildRig(model: THREE.Object3D): Rig {
     return bones.push(bone) - 1;
   };
 
-  const body = addBone(BODY);
-  const neck = addBone(NECK, body);
-  const head = addBone(HEAD, neck);
+  const point = (joint: Joint, x = 0) => new THREE.Vector3(x, joint.y, joint.z);
+  const headPlace = point(shape.head);
+  const body = addBone(point(shape.body));
+  const neck = addBone(point(shape.neck), body);
+  const head = addBone(headPlace, neck);
   const tail: number[] = [];
-  TAIL_Z.forEach((z, i) => {
-    tail.push(addBone(new THREE.Vector3(0, TAIL_Y[i]!, z), tail[i - 1] ?? body));
+  shape.tail.forEach((joint, i) => {
+    tail.push(addBone(point(joint), tail[i - 1] ?? body));
   });
 
   const legIndexes = [true, false].flatMap((front) =>
     [-1, 1].map((side) => {
-      const shape = front ? FRONT : BACK;
-      const at = (joint: Joint) => new THREE.Vector3(side * LEG_X, joint.y, joint.z);
-      const upper = addBone(at(shape.hip), body);
-      const lower = addBone(at(shape.knee), upper);
-      const foot = addBone(at(shape.ankle), lower);
-      return { upper, lower, foot, side, front, ...shape };
+      const part = front ? shape.front : shape.back;
+      const at = (joint: Joint) => point(joint, side * part.x);
+      const upper = addBone(at(part.hip), body);
+      const lower = addBone(at(part.knee), upper);
+      const foot = addBone(at(part.ankle), lower);
+      return { upper, lower, foot, side, front, ...part };
     }),
   );
 
@@ -104,24 +85,24 @@ export function buildRig(model: THREE.Object3D): Rig {
     };
 
     for (const leg of legIndexes) {
-      const zMask = leg.front
-        ? ramp(-0.4, 0.5, z) * ramp(3.8, 3.2, z)
-        : ramp(-1.3, -2.1, z) * ramp(-5.2, -4.4, z);
-      const inLeg = zMask * ramp(0.3, 0.8, x * leg.side) * ramp(leg.hip.y + 0.4, leg.hip.y - 0.9, y);
+      const inLeg = leg.area(x * leg.side, y, z);
       if (inLeg <= 0) continue;
-      const below = ramp(leg.knee.y + 0.35, leg.knee.y - 0.35, y);
-      const paw = ramp(leg.ankle.y + 0.45, leg.ankle.y, y);
+      // Soft handover around the knee and the ankle.
+      const soft = (leg.knee.y - leg.ankle.y) * 0.27;
+      const below = ramp(leg.knee.y + soft, leg.knee.y - soft, y);
+      const paw = ramp(leg.ankle.y + soft * 1.3, leg.ankle.y, y);
       give(leg.upper, inLeg * (1 - below));
       give(leg.lower, inLeg * below * (1 - paw));
       give(leg.foot, inLeg * below * paw);
     }
 
-    give(head, ramp(7.1, 8.0, y));
-    give(neck, ramp(4.8, 6.4, y) * ramp(0, 1.2, z));
+    give(head, shape.headArea(x, y, z));
+    give(neck, shape.neckArea(x, y, z));
 
-    const inTail = ramp(-3.6, -4.8, z) * rest;
-    const second = ramp(-5.8, -7.0, z);
-    const third = ramp(-8.2, -9.4, z);
+    const [a, b, c, d] = shape.tailSplit;
+    const inTail = shape.tailArea(x, y, z) * rest;
+    const second = ramp(a, b, z);
+    const third = ramp(c, d, z);
     give(tail[0]!, inTail * (1 - second));
     give(tail[1]!, inTail * second * (1 - third));
     give(tail[2]!, inTail * third);
@@ -151,7 +132,8 @@ export function buildRig(model: THREE.Object3D): Rig {
 
   return {
     geometry,
-    headPlace: HEAD,
+    headPlace,
+    shape,
     body: bones[body]!,
     neck: bones[neck]!,
     head: bones[head]!,

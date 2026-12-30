@@ -2,20 +2,31 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createBlink } from './blink';
 import { buildRig } from './rig';
-import { animateWalk, CYCLE_LENGTH, type WalkState } from './walk';
+import type { DragonShape } from './shapes';
+import { animateWalk, cycleLength, type WalkState } from './walk';
 
 const HEIGHT = 2;
 const SPEED = 1.6;
 const TURN_SPEED = 3.5; // radians per second
 const LIMIT = 9; // keeps the dragon on the floor
 
+/** The file may scale its mesh internally (the baby dragon is stored at 0.01). */
+function meshScale(model: THREE.Object3D): number {
+  let scale = 1;
+  const whole = model.getWorldScale(new THREE.Vector3()).x;
+  model.traverse((child) => {
+    if (child instanceof THREE.SkinnedMesh) scale = child.getWorldScale(new THREE.Vector3()).x / whole;
+  });
+  return scale;
+}
+
 export interface ArrowState {
   right: number;
   forward: number;
 }
 
-export async function loadDragon() {
-  const { scene: model } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/baby_dragon.glb`);
+export async function loadDragon(shape: DragonShape) {
+  const { scene: model } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/${shape.file}`);
 
   // Resize the model and put its feet on the floor, centered.
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -30,11 +41,11 @@ export async function loadDragon() {
   const object = new THREE.Group();
   object.add(model);
   model.updateMatrixWorld(true);
-  const rig = buildRig(model);
-  const blink = createBlink(rig.geometry, rig.head, rig.headPlace);
+  const rig = buildRig(model, shape);
+  const blink = shape.eyelids ? createBlink(rig.geometry, rig.head, rig.headPlace) : undefined;
 
-  // One model unit in world units (the file itself is scaled by 0.01).
-  const unit = HEIGHT / 13.3;
+  // One model unit in world units.
+  const unit = model.getWorldScale(new THREE.Vector3()).x * meshScale(model);
   const state: WalkState = { cycle: 0, strength: 0, time: 0, turn: 0 };
 
   /** Arrows are relative to the camera: "up" always means away from the viewer. */
@@ -63,18 +74,21 @@ export async function loadDragon() {
 
     // Steps follow the distance walked, so the paws do not slide. Turning also takes steps.
     const stepping = travelled / unit + Math.abs(turned) * 3;
-    state.cycle = (state.cycle + stepping / CYCLE_LENGTH) % 1;
+    state.cycle = (state.cycle + stepping / cycleLength(shape.stride)) % 1;
     state.strength = THREE.MathUtils.damp(state.strength, moving ? 1 : 0, 8, dt);
     state.turn = THREE.MathUtils.damp(state.turn, turned / (TURN_SPEED * dt || 1), 6, dt);
     state.time += dt;
     animateWalk(rig, state);
-    blink(dt);
+    blink?.(dt);
   }
 
   // Water comes out of here. It follows the head.
-  const mouth = new THREE.Object3D();
-  mouth.position.set(0, 8.85, 6.1).sub(rig.headPlace);
-  rig.head.add(mouth);
+  let mouth: THREE.Object3D | undefined;
+  if (shape.mouth) {
+    mouth = new THREE.Object3D();
+    mouth.position.set(0, shape.mouth.y, shape.mouth.z).sub(rig.headPlace);
+    rig.head.add(mouth);
+  }
 
   return { object, mouth, update };
 }

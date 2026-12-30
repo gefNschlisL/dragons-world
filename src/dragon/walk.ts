@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import type { Leg, Rig } from './rig';
 
-const STRIDE = 1.1; // how far a paw travels to each side of its resting place
-const LIFT = 0.9; // how high a paw is raised
 const STANCE = 0.62; // part of the step in which the paw is on the floor
 /** Distance (model units) the body advances in one full step cycle. */
-export const CYCLE_LENGTH = (STRIDE * 2) / STANCE;
+export const cycleLength = (stride: number) => (stride * 2) / STANCE;
 
 // Natural four-leg walking order: back left, front left, back right, front right.
 const offset = (leg: Leg) => (leg.side < 0 ? 0 : 0.5) + (leg.front ? 0.25 : 0);
@@ -49,10 +47,12 @@ export interface WalkState {
 
 export function animateWalk(rig: Rig, state: WalkState): void {
   const { cycle, strength, time, turn } = state;
+  const { stride, lift: height, body, headTurn, rise } = rig.shape;
+  const size = stride / 1.1; // body movements grow with the size of the model
   const beat = cycle * Math.PI * 2;
-  const bob = Math.cos(beat * 2) * 0.14 * strength + Math.sin(time * 2) * 0.05;
+  const bob = (Math.cos(beat * 2) * 0.14 * strength + Math.sin(time * 2) * 0.05) * size;
 
-  rig.body.position.y = 3.8 - 0.12 * strength + bob;
+  rig.body.position.y = body.y + (rise - 0.12 * size) * strength + bob;
   rig.body.rotation.z = Math.sin(beat) * 0.035 * strength;
 
   for (const leg of rig.legs) {
@@ -60,21 +60,22 @@ export function animateWalk(rig: Rig, state: WalkState): void {
     let along: number;
     let lift = 0;
     if (step < STANCE) {
-      along = STRIDE - (step / STANCE) * STRIDE * 2; // paw on the floor, moving back
+      along = stride - (step / STANCE) * stride * 2; // paw on the floor, moving back
     } else {
       const swing = (step - STANCE) / (1 - STANCE);
-      along = -STRIDE * Math.cos(swing * Math.PI); // paw in the air, moving forward
-      lift = Math.sin(swing * Math.PI) * LIFT;
+      along = -stride * Math.cos(swing * Math.PI); // paw in the air, moving forward
+      lift = Math.sin(swing * Math.PI) * height;
     }
-    const drop = rig.body.position.y - 3.8;
+    const drop = rig.body.position.y - body.y;
     placePaw(leg, leg.ankle.z + along * strength, leg.ankle.y + lift * strength - drop);
-    leg.foot.rotation.x += (lift / LIFT) * 0.35 * strength;
+    leg.foot.rotation.x += (lift / height) * 0.35 * strength;
   }
 
-  rig.neck.rotation.x = Math.sin(beat * 2 + 1) * 0.04 * strength + Math.sin(time * 2) * 0.015;
-  rig.neck.rotation.y = turn * 0.3;
-  rig.head.rotation.x = -rig.neck.rotation.x * 0.8;
-  rig.head.rotation.y = turn * 0.3 + Math.sin(time * 0.7) * 0.08 * (1 - strength);
+  const nod = Math.sin(beat * 2 + 1) * 0.04 * strength + Math.sin(time * 2) * 0.015;
+  rig.neck.rotation.x = nod * headTurn;
+  rig.neck.rotation.y = turn * 0.3 * headTurn;
+  rig.head.rotation.x = -nod * 0.8 * headTurn;
+  rig.head.rotation.y = (turn * 0.3 + Math.sin(time * 0.7) * 0.08 * (1 - strength)) * headTurn;
 
   rig.tail.forEach((bone, i) => {
     bone.rotation.y =
