@@ -79,6 +79,40 @@ export function createSound() {
       }
     },
 
+    /** A long, bubbly, falling buzz. */
+    fart(): void {
+      if (!audio) return;
+      const now = audio.currentTime;
+      const volume = audio.createGain();
+      volume.gain.setValueAtTime(0.001, now);
+      volume.gain.exponentialRampToValueAtTime(0.6, now + 0.03);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+      volume.connect(audio.destination);
+      // A fast flutter cuts the tone into little puffs.
+      const flutter = audio.createGain();
+      flutter.gain.value = 0.55;
+      flutter.connect(volume);
+      const shake = audio.createOscillator();
+      shake.type = 'square';
+      shake.frequency.setValueAtTime(34, now);
+      shake.frequency.linearRampToValueAtTime(17, now + 0.75);
+      const depth = audio.createGain();
+      depth.gain.value = 0.45;
+      shake.connect(depth).connect(flutter.gain);
+      const tone = audio.createOscillator();
+      tone.type = 'sawtooth';
+      tone.frequency.setValueAtTime(120, now);
+      tone.frequency.linearRampToValueAtTime(65, now + 0.75);
+      const muffle = audio.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = 450;
+      tone.connect(muffle).connect(flutter);
+      for (const source of [shake, tone]) {
+        source.start(now);
+        source.stop(now + 0.75);
+      }
+    },
+
     /** Two quick crunches. */
     bite(): void {
       if (!audio) return;

@@ -1,8 +1,18 @@
 import * as THREE from 'three';
+import { wettable } from '../scenery/wetness';
 import { createArch } from './arch';
 import { createCrystals } from './crystals';
+import { createMonster } from './monster';
 
 export const RADIUS = 9;
+
+/** Something that stands on the floor of the cave, as a circle seen from above. */
+export interface Solid {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
 
 /** A steady "random" number from 0 to 1, so the cave looks the same every time. */
 const random = (n: number): number => THREE.MathUtils.euclideanModulo(Math.sin(n * 91.7) * 4375.85, 1);
@@ -19,13 +29,14 @@ function createWalls(): THREE.Mesh {
     position.setXYZ(i, point.x * rough, point.y * rough * 0.75, point.z * rough);
   }
   geometry.computeVertexNormals();
-  const material = new THREE.MeshStandardMaterial({ color: '#4d423b', roughness: 1, flatShading: true, side: THREE.BackSide });
+  const material = wettable(new THREE.MeshStandardMaterial({ color: '#4d423b', roughness: 1, flatShading: true, side: THREE.BackSide }));
   return new THREE.Mesh(geometry, material);
 }
 
 /** The inside of the cave, around (0, 0, 0). The way out is on the +z side. */
 export function createRoom() {
   const room = new THREE.Group();
+  const solids: Solid[] = [];
   room.add(createWalls());
 
   // Beyond the walls there is only darkness, which also hides the sky.
@@ -33,21 +44,23 @@ export function createRoom() {
 
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(RADIUS + 1.5, 40),
-    new THREE.MeshStandardMaterial({ color: '#5a4c40', roughness: 1 }),
+    wettable(new THREE.MeshStandardMaterial({ color: '#5a4c40', roughness: 1 })),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   room.add(floor);
 
-  const stone = new THREE.MeshStandardMaterial({ color: '#6a5d52', roughness: 1, flatShading: true });
+  const stone = wettable(new THREE.MeshStandardMaterial({ color: '#6a5d52', roughness: 1, flatShading: true }));
   for (let i = 0; i < 22; i++) {
     const angle = (i / 22) * Math.PI * 2;
     if (Math.cos(angle) > 0.75) continue; // leaves the way out free
     const height = 0.6 + random(i) * 1.6;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.25 + random(i + 40) * 0.3, height, 7), stone);
+    const radius = 0.25 + random(i + 40) * 0.3;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), stone);
     const far = RADIUS - 0.4 - random(i + 80) * 0.6;
     spike.position.set(Math.sin(angle) * far, height / 2, Math.cos(angle) * far);
     spike.castShadow = spike.receiveShadow = true;
+    solids.push({ x: spike.position.x, z: spike.position.z, radius, height });
     room.add(spike);
   }
 
@@ -58,6 +71,8 @@ export function createRoom() {
     cluster.position.set(Math.sin(angle) * (RADIUS - 1.8), 0, Math.cos(angle) * (RADIUS - 1.8));
     cluster.rotation.y = random(i + 7) * 1.2 - 0.6;
     cluster.scale.setScalar(0.85 + random(i + 3) * 0.45);
+    const size = cluster.scale.x;
+    solids.push({ x: cluster.position.x, z: cluster.position.z, radius: 0.8 * size, height: 2.3 * size });
     room.add(cluster);
   }
 
@@ -65,5 +80,10 @@ export function createRoom() {
   exit.position.z = RADIUS - 0.6;
   exit.rotation.y = Math.PI;
   room.add(exit);
-  return room;
+
+  const { monster, size, watch, hit } = createMonster();
+  monster.position.set(0, 0, -3.5); // opposite the way in
+  solids.push({ x: 0, z: -3.5, radius: size, height: 3 });
+  room.add(monster);
+  return { room, solids, watch, hit };
 }

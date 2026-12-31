@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 
 const DRIES_IN = 3 * 60; // seconds
-const SIZE = 256; // cells along each side of the map
-const WORLD = 40; // the map covers the floor
+const CELL = 40 / 256; // size of one square of the map
+// The map covers the floor, and further along z also the cave.
+const LEFT = -20;
+const BACK = -20;
+const COLUMNS = 256;
+const ROWS = 845; // up to z = 112
 const SPLASH = 0.35; // how far one drop wets
 const REFRESH = 0.5; // seconds between drying steps
 
 // How wet each spot of the world is, seen from above: 0 dry, 1 soaked.
-const levels = new Float32Array(SIZE * SIZE);
-const pixels = new Uint8Array(SIZE * SIZE);
-const map = new THREE.DataTexture(pixels, SIZE, SIZE, THREE.RedFormat);
+const levels = new Float32Array(COLUMNS * ROWS);
+const pixels = new Uint8Array(COLUMNS * ROWS);
+const map = new THREE.DataTexture(pixels, COLUMNS, ROWS, THREE.RedFormat);
 map.magFilter = map.minFilter = THREE.LinearFilter;
 map.needsUpdate = true;
 let changed = false;
@@ -17,15 +21,14 @@ let last = Date.now();
 
 /** Water has landed here. */
 export function soak(x: number, z: number): void {
-  const cell = WORLD / SIZE;
-  const reach = Math.ceil(SPLASH / cell);
-  const column = Math.floor((x + WORLD / 2) / cell);
-  const row = Math.floor((z + WORLD / 2) / cell);
-  for (let j = Math.max(0, row - reach); j <= Math.min(SIZE - 1, row + reach); j++) {
-    for (let i = Math.max(0, column - reach); i <= Math.min(SIZE - 1, column + reach); i++) {
+  const reach = Math.ceil(SPLASH / CELL);
+  const column = Math.floor((x - LEFT) / CELL);
+  const row = Math.floor((z - BACK) / CELL);
+  for (let j = Math.max(0, row - reach); j <= Math.min(ROWS - 1, row + reach); j++) {
+    for (let i = Math.max(0, column - reach); i <= Math.min(COLUMNS - 1, column + reach); i++) {
       if (Math.hypot(i - column, j - row) > reach) continue;
-      levels[j * SIZE + i] = 1;
-      pixels[j * SIZE + i] = 255;
+      levels[j * COLUMNS + i] = 1;
+      pixels[j * COLUMNS + i] = 255;
       changed = true;
     }
   }
@@ -64,7 +67,7 @@ export function wettable<T extends THREE.Material>(material: T): T {
         #ifdef USE_INSTANCING
         wetPoint = instanceMatrix * wetPoint;
         #endif
-        wetPlace = (modelMatrix * wetPoint).xz / ${WORLD.toFixed(1)} + 0.5;`,
+        wetPlace = ((modelMatrix * wetPoint).xz - vec2(${LEFT.toFixed(1)}, ${BACK.toFixed(1)})) / vec2(${(COLUMNS * CELL).toFixed(4)}, ${(ROWS * CELL).toFixed(4)});`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 wetPlace;\nuniform sampler2D wetMap;')

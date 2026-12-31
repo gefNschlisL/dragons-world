@@ -8,7 +8,7 @@ const BARS = [
   ['energy', '⚡', '#f5c542'],
 ] as const;
 
-/** Three small bars floating over the dragon's head. */
+/** Three small bars floating over the dragon's head, or under the clock when the dragon is not seen. */
 export function createStatusBars() {
   const panel = document.createElement('div');
   panel.id = 'status';
@@ -20,8 +20,9 @@ export function createStatusBars() {
   return (stats: Stats, dragon: THREE.Object3D | undefined, camera: THREE.Camera): void => {
     for (const [name, fill] of fills) fill.style.width = `${stats[name] * 100}%`;
     if (dragon) point.copy(dragon.position).setY(dragon.position.y + ABOVE).project(camera);
-    panel.hidden = !dragon || point.z > 1; // behind the camera
-    panel.style.left = `${((point.x + 1) / 2) * window.innerWidth}px`;
-    panel.style.top = `${((1 - point.y) / 2) * window.innerHeight}px`;
+    const unseen = dragon?.visible === false;
+    panel.hidden = !dragon || (!unseen && point.z > 1); // behind the camera
+    panel.style.left = `${unseen ? window.innerWidth / 2 : ((point.x + 1) / 2) * window.innerWidth}px`;
+    panel.style.top = `${unseen ? 120 : ((1 - point.y) / 2) * window.innerHeight}px`;
   };
 }

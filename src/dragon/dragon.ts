@@ -10,6 +10,8 @@ import { animateWalk, cycleLength, type WalkState } from './walk';
 
 const HEIGHT = 2;
 const SPEED = 1.6;
+const FAST = 2; // times faster while Ctrl is held
+const SLOW = 0.35; // share of its speed when it is worn out
 const TURN_SPEED = 3.5; // radians per second
 const MAX_TILT = 0.85; // radians: how far the body leans on a slope
 const FOLD = 0.4; // how far a leg can fold up to stand on something high
@@ -43,6 +45,8 @@ export interface ArrowState {
   right: number;
   forward: number;
   rise: boolean; // space is held
+  fast?: boolean; // Ctrl is held
+  slow?: boolean; // worn out
 }
 
 export async function loadDragon(shape: DragonShape) {
@@ -235,7 +239,7 @@ export async function loadDragon(shape: DragonShape) {
     let travelled = 0; // negative when walking backwards
 
     if (input.forward !== 0) {
-      travelled = input.forward * (flying ? FLY_SPEED : SPEED) * dt;
+      travelled = input.forward * (flying ? FLY_SPEED : SPEED) * (input.slow ? SLOW : input.fast ? FAST : 1) * dt;
       // Climbing: on a slope the same step covers less ground.
       const { position } = object;
       const sin = Math.sin(object.rotation.y);

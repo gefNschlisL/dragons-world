@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wettable } from '../scenery/wetness';
 
 // The color at the foot and at the tip, and the light it gives off.
 const COLORS = {
@@ -39,7 +40,7 @@ const glass = (glow: string) =>
     emissive: glow,
     emissiveIntensity: 0.3,
   });
-const materials = { blue: glass(COLORS.blue.glow), purple: glass(COLORS.purple.glow) };
+const materials = { blue: wettable(glass(COLORS.blue.glow)), purple: wettable(glass(COLORS.purple.glow)) };
 
 // Where each pillar of a cluster stands (x, z), how thick and tall it is, and how it leans (towards x, z).
 const PILLARS = [

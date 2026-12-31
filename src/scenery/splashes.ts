@@ -7,7 +7,7 @@ const GRAVITY = 9;
 const JUMP_SPEED = 0.8; // going up or down faster than this through the surface splashes
 
 /** Water that flies up when a dragon jumps out of the lake or lands in it. */
-export function createSplashes(scene: THREE.Scene) {
+export function createSplashes(scene: THREE.Scene, landed: (x: number, z: number) => void) {
   const mesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 6, 5),
     new THREE.MeshStandardMaterial({ color: '#e4f7ff', emissive: '#4aa8e0', emissiveIntensity: 0.3, roughness: 0.2, transparent: true, opacity: 0.85 }),
@@ -47,7 +47,9 @@ export function createSplashes(scene: THREE.Scene) {
       const drop = drops[i]!;
       drop.velocity.y -= GRAVITY * dt;
       drop.position.addScaledVector(drop.velocity, dt);
-      if (drop.position.y < WATER_LEVEL) drops.splice(i, 1);
+      if (drop.position.y >= WATER_LEVEL) continue;
+      landed(drop.position.x, drop.position.z);
+      drops.splice(i, 1);
     }
     drops.forEach((drop, i) => {
       placer.position.copy(drop.position);

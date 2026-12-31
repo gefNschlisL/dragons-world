@@ -38,8 +38,8 @@ function createFlower(petal: THREE.Color): THREE.BufferGeometry {
   return geometry;
 }
 
-/** Patches of flowers on the grass, one colour in each. They sway with the same wind. */
-export function addFlowers(scene: THREE.Scene, ground: Ground): void {
+/** Patches of flowers on the grass, one colour in each. They sway with the same wind, and can be eaten. */
+export function addFlowers(scene: THREE.Scene, ground: Ground) {
   const places: THREE.Matrix4[][] = PETALS.map(() => []);
   const turn = new THREE.Quaternion(); // none: the wind is worked out in the world's directions
   const size = new THREE.Vector3();
@@ -55,11 +55,47 @@ export function addFlowers(scene: THREE.Scene, ground: Ground): void {
   }
 
   const material = wettable(createSwayingMaterial(HEIGHT));
-  PETALS.forEach((color, kind) => {
+  const meshes = PETALS.map((color, kind) => {
     const flowers = new THREE.InstancedMesh(createFlower(new THREE.Color(color)), material, places[kind]!.length);
     places[kind]!.forEach((place, i) => flowers.setMatrixAt(i, place));
     flowers.receiveShadow = true;
     flowers.frustumCulled = false;
     scene.add(flowers);
+    return flowers;
   });
+
+  const eaten = new Set<THREE.Matrix4>();
+  const gone = new THREE.Matrix4().makeScale(0, 0, 0);
+  const spot = new THREE.Vector3();
+
+  /** A flower that is still there, closer than `reach` (seen from above). */
+  function find(from: THREE.Vector3, reach: number) {
+    for (const [kind, flowers] of places.entries()) {
+      const i = flowers.findIndex((place) => {
+        spot.setFromMatrixPosition(place);
+        return !eaten.has(place) && Math.hypot(spot.x - from.x, spot.z - from.z) < reach;
+      });
+      if (i >= 0) return { kind, i };
+    }
+    return undefined;
+  }
+
+  return {
+    near: (from: THREE.Vector3, reach: number): boolean => find(from, reach) !== undefined,
+
+    /** Takes a flower out of the grass, and gives it back as something to chew. */
+    pick(from: THREE.Vector3, reach: number): THREE.Object3D | undefined {
+      const found = find(from, reach);
+      if (!found) return undefined;
+      const mesh = meshes[found.kind]!;
+      eaten.add(places[found.kind]![found.i]!);
+      mesh.setMatrixAt(found.i, gone);
+      mesh.instanceMatrix.needsUpdate = true;
+      // Held by the stem, just under the petals.
+      const geometry = mesh.geometry.clone().translate(0, -HEIGHT * 0.7, 0);
+      return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true }));
+    },
+  };
 }
+
+export type Flowers = ReturnType<typeof addFlowers>;

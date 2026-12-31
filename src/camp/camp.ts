@@ -66,6 +66,7 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
   camp.scale.setScalar(0);
   scene.add(camp);
   let built = false;
+  let burning = false; // the fire of this camp; once wet it stays out
 
   /** Is there free flat grass for the tent and the fire? */
   function fits(x: number, z: number, heading: number): boolean {
@@ -94,6 +95,8 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
         camp.scale.setScalar(1);
         clearPlants(x, z, 3.4);
         built = true;
+        burning = true; // a new camp has a new fire
+        flames.forEach((flame) => (flame.visible = true));
         return;
       }
     }
@@ -123,8 +126,16 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
 
   const inFire = ({ x, y, z }: THREE.Vector3): boolean => {
     const at = fromTent(x, z);
-    return built && y < 1.2 && Math.hypot(at.x - FIRE.x, at.z - FIRE.z) < 0.9;
+    return burning && y < 1.2 && Math.hypot(at.x - FIRE.x, at.z - FIRE.z) < 0.9;
   };
+
+  /** Water has landed here: on the fire, it puts it out. */
+  function wet(x: number, z: number): void {
+    const at = fromTent(x, z);
+    if (!burning || Math.hypot(at.x - FIRE.x, at.z - FIRE.z) > 0.8) return;
+    burning = false;
+    flames.forEach((flame) => (flame.visible = false));
+  }
 
   let time = 0;
   function update(dt: number): void {
@@ -133,8 +144,8 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
       flame.scale.set(1, 1 + Math.sin(time * 11 + i * 2) * 0.15 + Math.sin(time * 23 + i) * 0.1, 1);
       flame.rotation.y = time * (i ? -3 : 2);
     });
-    light.intensity = built ? 8 + Math.sin(time * 13) * 1.2 : 0;
+    light.intensity = burning ? 8 + Math.sin(time * 13) * 1.2 : 0;
   }
 
-  return { update, blocked, inside, inFire };
+  return { update, wet, blocked, inside, inFire };
 }

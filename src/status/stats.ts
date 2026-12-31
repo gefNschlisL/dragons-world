@@ -2,6 +2,7 @@
 const FOOD_LASTS = 10 * 60;
 const WALK_LASTS = 2 * 60;
 const FLIGHT_LASTS = 60;
+const SPRINT_LASTS = 20; // walking or flying fast
 const REST_FILLS = 30;
 const SLEEP_FILLS = 6;
 const STARVES_IN = 60;
@@ -13,7 +14,7 @@ const ENOUGH = 0.1; // less food or energy than this cannot heal
 const MEAL = 0.2; // how much one animal fills
 export const FULL = 0.99; // from here up there is no eating
 
-export type Activity = 'resting' | 'walking' | 'flying' | 'sleeping';
+export type Activity = 'resting' | 'walking' | 'flying' | 'sprinting' | 'sleeping';
 
 /** Life, food and energy of the dragon, each from 0 to 1. */
 export function createStats() {
@@ -27,7 +28,7 @@ export function createStats() {
     last = now;
 
     stats.food = clamp(stats.food - seconds / FOOD_LASTS + meals * MEAL);
-    const tiring = activity === 'flying' ? -1 / FLIGHT_LASTS : activity === 'walking' ? -1 / WALK_LASTS : activity === 'sleeping' ? 1 / SLEEP_FILLS : 1 / REST_FILLS;
+    const tiring = activity === 'sprinting' ? -1 / SPRINT_LASTS : activity === 'flying' ? -1 / FLIGHT_LASTS : activity === 'walking' ? -1 / WALK_LASTS : activity === 'sleeping' ? 1 / SLEEP_FILLS : 1 / REST_FILLS;
     stats.energy = clamp(stats.energy + seconds * tiring);
     // Fire and hunger hurt. Healing is paid for with food and energy.
     if (burning) stats.health = clamp(stats.health - seconds / BURNS_IN);

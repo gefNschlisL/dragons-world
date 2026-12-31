@@ -78,12 +78,13 @@ export function createWater(
       const floor = ground(drop.position.x, drop.position.z);
       if (drop.position.y > floor + 0.02) continue;
       landed(drop.position.x, drop.position.z);
+      const hit = drop.position.y > floor - 0.3 ? floor : drop.position.y; // much lower: it hit a side
       drops.splice(i, 1);
       // A big drop breaks into small ones that bounce up.
       if (drop.size > 0.035) {
         for (let k = 0; k < 2; k++) {
           add(
-            new THREE.Vector3(drop.position.x, floor + 0.03, drop.position.z),
+            new THREE.Vector3(drop.position.x, hit + 0.03, drop.position.z),
             new THREE.Vector3(spread(1.8), 0.7 + Math.random(), spread(1.8)),
             drop.size * 0.45,
           );
