@@ -62,7 +62,16 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
     return { object, heading: Math.random() * Math.PI * 2, hop: Math.random() * 3, back: 0 };
   });
 
-  return (hunters: Hunter[], hungry: boolean, dt: number): void => {
+  /** Where the closest animal is, if there is any. */
+  function nearest(from: THREE.Vector3): THREE.Vector3 | undefined {
+    let best: THREE.Vector3 | undefined;
+    for (const { object } of animals) {
+      if (object.visible && (!best || object.position.distanceTo(from) < best.distanceTo(from))) best = object.position;
+    }
+    return best;
+  }
+
+  function update(hunters: Hunter[], hungry: boolean, dt: number): void {
     let caught = false;
     for (const animal of animals) {
       const { object } = animal;
@@ -107,5 +116,7 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
       object.visible = false;
       animal.back = Date.now() + RETURN_AFTER * 1000;
     }
-  };
+  }
+
+  return { update, nearest };
 }
