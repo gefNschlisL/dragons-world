@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createBlink } from './blink';
 import { buildRig } from './rig';
 import type { Ground } from '../mountain';
+import type { Blocked } from '../scenery/scenery';
 import type { DragonShape } from './shapes';
 import { animateWalk, cycleLength, type WalkState } from './walk';
 
@@ -18,8 +19,11 @@ const MAX_HEIGHT = 24;
 const RISE_SPEED = 3;
 const TAP = 0.25; // seconds; a shorter press of space while flying means "land"
 const FLY_SPEED = 3;
-const CHOMP = 0.7; // seconds for one chew
+const CHOMP = 0.9; // seconds for one chew
 const CHOMPS = 3; // chews until the food is gone
+const JUMP_TIME = 0.9; // seconds in the air
+const JUMP_HEIGHT = 1.2;
+const LURK_TIME = 0.5; // seconds it lies in wait at least, before it can pounce
 
 /** The file may scale its mesh internally (for example 0.01). */
 function meshScale(model: THREE.Object3D): number {
@@ -59,7 +63,7 @@ export async function loadDragon(shape: DragonShape) {
 
   // One model unit in world units.
   const unit = model.getWorldScale(new THREE.Vector3()).x * meshScale(model);
-  const state: WalkState = { cycle: 0, strength: 0, time: 0, turn: 0, air: 0, feet: rig.legs.map(() => 0) };
+  const state: WalkState = { cycle: 0, strength: 0, time: 0, turn: 0, air: 0, jump: 0, crouch: 0, feet: rig.legs.map(() => 0) };
   const paw = new THREE.Vector3();
   let flying = false;
   let height = FLY_HEIGHT; // where the dragon is heading while flying
@@ -98,6 +102,25 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.rotation.x += Math.abs(Math.sin((chewing / CHOMP) * Math.PI * 2)) * 0.22;
     food.scale.setScalar((0.8 / unit) * (1 - (bite / CHOMPS) * 0.8));
     return before === 0 || Math.floor(before / CHOMP) !== bite;
+  }
+
+  let jumping = JUMP_TIME; // seconds since the jump began
+
+  let lurking = 0; // seconds spent lying in wait, 0 = not lurking
+  let waiting = false; // it pounced, and stays low until it is moved
+
+  /** Lies in wait while `held`, and pounces when let go. Says when the pounce begins. */
+  function lurk(held: boolean, dt: number): boolean {
+    const ready = !flying && jumping >= JUMP_TIME;
+    if (!ready) lurking = 0;
+    else if (held || (lurking > 0 && lurking < LURK_TIME)) lurking += dt;
+    else if (lurking > 0) {
+      lurking = 0;
+      jumping = 0;
+      waiting = true;
+      return true;
+    }
+    return false;
   }
 
   /** Takes off, or lands. */
@@ -150,7 +173,9 @@ export async function loadDragon(shape: DragonShape) {
     object.rotation.x = THREE.MathUtils.damp(object.rotation.x, lean(-slope((p) => p.front, 'z')), 8, dt);
     object.rotation.z = THREE.MathUtils.damp(object.rotation.z, lean(slope((p) => p.side > 0, 'x')), 8, dt);
     const inAir = state.air * (shownHeight + Math.sin(state.time * 2.5) * 0.12);
-    object.position.y = Math.max(inAir, standing + state.air * 1.5);
+    // On foot the ground decides, also below the floor (the lake); in the air, the flying height.
+    const settle = (y: number) => (state.air > 0.01 ? Math.max(inAir, y) : y);
+    object.position.y = settle(standing + state.air * 1.5);
 
     // How far the ground is above (or below) each paw, if the leg stays as it is.
     object.updateMatrixWorld(true);
@@ -159,9 +184,9 @@ export async function loadDragon(shape: DragonShape) {
       return ground(flat.x, flat.z) - flat.y;
     });
     // The body comes down until the lowest paw touches, but not so far that the highest cannot fold.
-    const wanted = flying ? 0 : Math.max(Math.min(...gaps) + STRETCH, Math.max(...gaps) - FOLD);
+    const wanted = flying ? 0 : Math.max(Math.min(...gaps), Math.max(...gaps) - FOLD);
     dip = THREE.MathUtils.damp(dip, wanted, 20, dt);
-    object.position.y = Math.max(inAir, standing + dip + state.air * 1.5);
+    object.position.y = settle(standing + dip + state.air * 1.5);
     gaps.forEach((gap, i) => {
       const reach = flying ? 0 : THREE.MathUtils.clamp(gap - dip, -STRETCH, FOLD) / unit;
       state.feet[i] = THREE.MathUtils.damp(state.feet[i]!, reach, 20, dt);
@@ -169,9 +194,10 @@ export async function loadDragon(shape: DragonShape) {
   }
 
   /** Arrows are the dragon's own directions: up is forward, down is back, left and right turn it. */
-  function update(input: ArrowState, dt: number, ground: Ground): boolean {
+  function update(input: ArrowState, dt: number, ground: Ground, blocked: Blocked): boolean {
     handleSpace(input.rise, dt);
     const moving = input.right !== 0 || input.forward !== 0;
+    if (moving || flying) waiting = false;
     // Its right hand side is a turn towards smaller angles.
     const turned = -input.right * TURN_SPEED * dt;
     object.rotation.y += turned;
@@ -186,8 +212,12 @@ export async function loadDragon(shape: DragonShape) {
       const ahead = Math.sign(travelled); // one unit the way it is going
       const slope = flying ? 0 : ground(position.x + sin * ahead, position.z + cos * ahead) - ground(position.x, position.z);
       const along = travelled / Math.hypot(1, slope);
-      position.x = THREE.MathUtils.clamp(position.x + sin * along, -LIMIT, LIMIT);
-      position.z = THREE.MathUtils.clamp(position.z + cos * along, -LIMIT, LIMIT);
+      // Walls stop it: look where its nose is about to be.
+      const nose = (x: number, z: number) => blocked(x + sin * ahead * 0.7, z + cos * ahead * 0.7, position.y);
+      const x = THREE.MathUtils.clamp(position.x + sin * along, -LIMIT, LIMIT);
+      const z = THREE.MathUtils.clamp(position.z + cos * along, -LIMIT, LIMIT);
+      if (!nose(x, z) || nose(position.x, position.z)) position.set(x, position.y, z);
+      else travelled = 0;
     }
 
     // Steps follow the distance walked, so the paws do not slide. Turning also takes steps.
@@ -198,7 +228,12 @@ export async function loadDragon(shape: DragonShape) {
     state.turn = THREE.MathUtils.damp(state.turn, turned / (TURN_SPEED * dt || 1), 6, dt);
     state.time += dt;
     shownHeight = THREE.MathUtils.damp(shownHeight, height, 6, dt);
+    jumping = Math.min(JUMP_TIME, jumping + dt);
+    const arc = Math.sin((jumping / JUMP_TIME) * Math.PI); // 0 to 1 and back
+    state.jump = Math.min(1, arc * 1.6) * (1 - state.air);
+    state.crouch = THREE.MathUtils.damp(state.crouch, lurking > 0 || (waiting && jumping >= JUMP_TIME * 0.8) ? 1 : 0, 12, dt);
     standOn(ground, dt);
+    object.position.y += arc * JUMP_HEIGHT * (1 - state.air);
     animateWalk(rig, state);
     blink?.(dt);
     return munch(dt);
@@ -212,7 +247,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, update, chew, toggleFlight, isFlying: () => flying };
+  return { object, mouth, update, lurk, chew, isChewing: () => food !== undefined, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;

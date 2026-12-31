@@ -1,11 +1,15 @@
 import * as THREE from 'three';
+import { LAKE } from './scenery/lake';
 
 export function createWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#87b5e5');
 
+  // A square with a round hole for the lake. It is drawn flat and then laid down, so z is flipped.
+  const shape = new THREE.Shape().moveTo(-20, -20).lineTo(20, -20).lineTo(20, 20).lineTo(-20, 20);
+  shape.holes.push(new THREE.Path().absarc(LAKE.x, -LAKE.z, LAKE.radius, 0, Math.PI * 2, true));
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
+    new THREE.ShapeGeometry(shape, 64),
     new THREE.MeshLambertMaterial({ color: '#5a9e5a' }),
   );
   floor.rotation.x = -Math.PI / 2;

@@ -4,11 +4,12 @@ import { createClock } from './clock';
 import { createDayNight } from './dayNight';
 import { loadDragon, type Dragon } from './dragon/dragon';
 import { createFlyButton } from './flyButton';
-import { createFood } from './food';
+import { createPrey } from './food/prey';
 import { createHunger } from './hunger';
 import { waterDragon } from './dragon/shapes';
 import { createInput } from './input';
 import { addMountain, type Ground } from './mountain';
+import { addScenery, blocked, withScenery } from './scenery/scenery';
 import { createSelection } from './selection';
 import { createSound } from './sound';
 import { createWater } from './water';
@@ -23,7 +24,7 @@ document.body.appendChild(renderer.domElement);
 const world = createWorld();
 const { scene } = world;
 const updateSky = createDayNight(world);
-const { camera } = createCamera(renderer.domElement);
+const { camera } = createCamera(renderer.domElement, () => (selection() ?? dragons[0])?.object);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -31,11 +32,12 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-let ground: Ground = () => 0; // flat until the mountain has loaded
-let updateFood: ReturnType<typeof createFood> | undefined;
+addScenery(scene);
+let ground: Ground = withScenery(() => 0); // until the mountain has loaded
+let updatePrey: ReturnType<typeof createPrey> | undefined;
 addMountain(scene).then((mountain) => {
-  ground = mountain;
-  updateFood = createFood(scene, mountain); // only now, so that no food lands inside the mountain
+  ground = withScenery(mountain);
+  updatePrey = createPrey(scene, ground); // only now, so that no animal lands inside the mountain
 });
 const updateClock = createClock();
 const updateHunger = createHunger();
@@ -65,17 +67,21 @@ renderer.setAnimationLoop((time) => {
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.1);
   const input = readInput();
+  let bites = 0;
   for (const dragon of dragons) {
     const chosen = dragon === selection();
-    const bites = dragon.update(chosen ? input : idle, dt, ground);
-    if (bites) sound.bite();
+    if (dragon.lurk(chosen && input.jump, dt)) sound.growl();
+    if (dragon.update(chosen ? input : idle, dt, ground, blocked)) {
+      sound.bite();
+      bites++;
+    }
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
   updateFlyButton();
   const { isNight, secondsLeft } = updateSky(camera);
   updateClock(isNight, secondsLeft);
-  const meals = updateFood?.(dragons, hungry) ?? 0;
+  updatePrey?.(dragons, hungry, dt);
   sound.spit(input.spit && !!selection()?.mouth);
-  hungry = updateHunger(meals);
+  hungry = updateHunger(bites / 3); // a meal is three bites
   renderer.render(scene, camera);
 });

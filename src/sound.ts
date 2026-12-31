@@ -71,6 +71,42 @@ export function createSound() {
       }
     },
 
+    /** A low, trembling roar. */
+    growl(): void {
+      if (!audio) return;
+      const now = audio.currentTime;
+      const volume = audio.createGain();
+      volume.gain.setValueAtTime(0.001, now);
+      volume.gain.exponentialRampToValueAtTime(0.5, now + 0.12);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + 1);
+      volume.connect(audio.destination);
+
+      const tremble = audio.createGain();
+      tremble.gain.value = 0.7;
+      tremble.connect(volume);
+      const shake = audio.createOscillator();
+      shake.frequency.value = 28;
+      const depth = audio.createGain();
+      depth.gain.value = 0.3;
+      shake.connect(depth).connect(tremble.gain);
+
+      const voice = audio.createOscillator();
+      voice.type = 'sawtooth';
+      voice.frequency.setValueAtTime(140, now);
+      voice.frequency.exponentialRampToValueAtTime(70, now + 1);
+      const throat = audio.createBiquadFilter();
+      throat.type = 'lowpass';
+      throat.frequency.value = 500;
+      voice.connect(throat).connect(tremble);
+      const breath = play(tremble, 'lowpass', 300, 1);
+      filters.pop(); // only the water's filters are needed later
+
+      for (const source of [shake, voice, breath]) {
+        source.start(now);
+        source.stop(now + 1);
+      }
+    },
+
     /** Turns the sound of the water on or off. */
     spit(on: boolean): void {
       if (!audio || on === spitting) return;
