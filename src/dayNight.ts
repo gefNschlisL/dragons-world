@@ -124,7 +124,7 @@ export function createDayNight(world: World) {
   const start = Date.now();
   const background = world.scene.background as THREE.Color;
 
-  return (camera: THREE.PerspectiveCamera): void => {
+  return (camera: THREE.PerspectiveCamera) => {
     const seconds = (Date.now() - start) / 1000;
     const isNight = Math.floor(seconds / PHASE_SECONDS) % 2 === 1;
     // Fade from the previous phase at the start of each one (not at the start of the game).
@@ -134,13 +134,14 @@ export function createDayNight(world: World) {
     background.lerpColors(...sky, night);
     world.floor.color.lerpColors(...floor, night);
     world.sunLight.color.lerpColors(...light, night);
-    world.sunLight.intensity = THREE.MathUtils.lerp(2, 0.8, night);
-    world.ambient.intensity = THREE.MathUtils.lerp(1.5, 0.6, night);
+    world.sunLight.intensity = THREE.MathUtils.lerp(2.8, 1.5, night);
+    world.ambient.intensity = THREE.MathUtils.lerp(0.9, 0.7, night);
 
     sun.material.opacity = 1 - night;
     moons.place(camera, night, updateNightSky(camera, night));
     // A day and a night together are two phases; the moon changes once per night.
     moons.setNight(Math.floor(seconds / (PHASE_SECONDS * 2)));
     heavens.position.copy(camera.position);
+    return { isNight, secondsLeft: PHASE_SECONDS - (seconds % PHASE_SECONDS) };
   };
 }

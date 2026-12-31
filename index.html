@@ -7,7 +7,12 @@
     <style>
       body { margin: 0; overflow: hidden; }
       canvas { display: block; }
-      #fly { position: fixed; top: 12px; right: 12px; padding: 8px 20px; font: 16px sans-serif; cursor: pointer; }
+      #compass { position: fixed; top: 12px; right: 12px; width: 100px; height: 100px; pointer-events: none; }
+      #clock { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); direction: ltr; padding: 6px 14px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); color: #fff; font: 16px sans-serif; font-variant-numeric: tabular-nums; }
+      #hunger { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); direction: ltr; display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); font: 14px sans-serif; }
+      #hunger div { width: 110px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+      #hunger i { display: block; height: 100%; }
+      #fly { position: fixed; top: 122px; right: 12px; padding: 8px 20px; font: 16px sans-serif; cursor: pointer; }
     </style>
   </head>
   <body>

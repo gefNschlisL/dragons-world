@@ -44,6 +44,7 @@ export interface WalkState {
   time: number;
   turn: number; // smoothed turning, -1..1
   air: number; // 0 = on the floor, 1 = flying
+  feet: number[]; // for each leg: how far the ground under it is above or below the body (model units)
 }
 
 export function animateWalk(rig: Rig, state: WalkState): void {
@@ -56,7 +57,7 @@ export function animateWalk(rig: Rig, state: WalkState): void {
   rig.body.position.y = body.y + (rise - 0.12 * size) * strength + rise * air + bob;
   rig.body.rotation.z = Math.sin(beat) * 0.035 * strength;
 
-  for (const leg of rig.legs) {
+  for (const [i, leg] of rig.legs.entries()) {
     const step = (cycle + offset(leg)) % 1;
     let along: number;
     let lift = 0;
@@ -67,7 +68,10 @@ export function animateWalk(rig: Rig, state: WalkState): void {
       along = -stride * Math.cos(swing * Math.PI); // paw in the air, moving forward
       lift = Math.sin(swing * Math.PI) * height;
     }
-    const drop = rig.body.position.y - body.y;
+    // Ground above the paw: the leg folds up. Ground below it: the whole leg reaches down.
+    const ground = state.feet[i]!;
+    leg.upper.position.y = leg.hip.y - body.y + Math.min(0, ground);
+    const drop = rig.body.position.y - body.y - Math.max(0, ground);
     // In the air the legs paddle slowly, one after the other.
     const paddle = time * 5 + offset(leg) * Math.PI * 2;
     placePaw(leg, leg.ankle.z + along * strength + Math.sin(paddle) * stride * 0.8 * air, // in the air the legs fold up under the body

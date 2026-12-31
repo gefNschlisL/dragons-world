@@ -1,0 +1,81 @@
+/** The game's sounds, made here from filtered noise, so there are no sound files. */
+export function createSound() {
+  let audio: AudioContext | undefined;
+  let noise: AudioBuffer;
+  let water: GainNode;
+
+  /** Browsers allow sound only after a key press or a click. */
+  function start(): void {
+    if (audio) {
+      if (audio.state === 'suspended') void audio.resume();
+      return;
+    }
+    audio = new AudioContext();
+    noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+
+    // The water plays all the time, silently until the dragon spits.
+    water = audio.createGain();
+    water.gain.value = 0;
+    water.connect(audio.destination);
+    const stream = play(water, 'bandpass', 1100, 0.7);
+    stream.loop = true;
+    stream.start();
+    // A wobbling filter gives the stream its gurgle.
+    const gurgle = audio.createGain();
+    gurgle.gain.value = 0.35;
+    gurgle.connect(water);
+    const bubbles = play(gurgle, 'bandpass', 500, 6);
+    bubbles.loop = true;
+    bubbles.start(0, 0.7);
+    const wobble = audio.createOscillator();
+    wobble.frequency.value = 11;
+    const depth = audio.createGain();
+    depth.gain.value = 220;
+    wobble.connect(depth).connect(filters[1]!.frequency);
+    wobble.start();
+  }
+
+  const filters: BiquadFilterNode[] = [];
+  function play(to: AudioNode, type: BiquadFilterType, frequency: number, sharpness: number): AudioBufferSourceNode {
+    const source = audio!.createBufferSource();
+    source.buffer = noise;
+    const filter = audio!.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = sharpness;
+    filters.push(filter);
+    source.connect(filter).connect(to);
+    return source;
+  }
+
+  window.addEventListener('keydown', start);
+  window.addEventListener('pointerdown', start);
+
+  let spitting = false;
+
+  return {
+    /** Two quick crunches. */
+    bite(): void {
+      if (!audio) return;
+      for (const [delay, pitch] of [[0, 1800], [0.16, 1300]] as const) {
+        const when = audio.currentTime + delay;
+        const volume = audio.createGain();
+        volume.gain.setValueAtTime(0.9, when);
+        volume.gain.exponentialRampToValueAtTime(0.001, when + 0.11);
+        volume.connect(audio.destination);
+        const crunch = play(volume, 'bandpass', pitch, 1.2);
+        filters.pop(); // only the water's filters are needed later
+        crunch.start(when, Math.random(), 0.12);
+      }
+    },
+
+    /** Turns the sound of the water on or off. */
+    spit(on: boolean): void {
+      if (!audio || on === spitting) return;
+      spitting = on;
+      water.gain.setTargetAtTime(on ? 0.35 : 0, audio.currentTime, 0.05);
+    },
+  };
+}
