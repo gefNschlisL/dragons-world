@@ -18,6 +18,8 @@ const MAX_HEIGHT = 24;
 const RISE_SPEED = 3;
 const TAP = 0.25; // seconds; a shorter press of space while flying means "land"
 const FLY_SPEED = 3;
+const CHOMP = 0.7; // seconds for one chew
+const CHOMPS = 3; // chews until the food is gone
 
 /** The file may scale its mesh internally (for example 0.01). */
 function meshScale(model: THREE.Object3D): number {
@@ -66,6 +68,37 @@ export async function loadDragon(shape: DragonShape) {
   let dip = 0; // extra lowering (or raising) of the body so that the paws touch
   let held = 0; // seconds space has been down, 0 = not down
   let wasFlying = false; // when space went down
+
+  let food: THREE.Object3D | undefined; // what is being chewed
+  let chewing = 0; // seconds since it was taken
+
+  /** Puts a piece of food in the mouth. */
+  function chew(piece: THREE.Object3D): void {
+    if (!mouth) return;
+    food?.removeFromParent();
+    food = piece;
+    food.position.set(0, -0.05 / unit, 0.12 / unit);
+    food.rotation.set(0, 0, 0);
+    food.visible = true;
+    mouth.add(food);
+    chewing = 0;
+  }
+
+  /** Nods the head and makes the food smaller bite by bite. Says when a new bite starts. */
+  function munch(dt: number): boolean {
+    if (!food) return false;
+    const before = chewing;
+    chewing += dt;
+    const bite = Math.floor(chewing / CHOMP);
+    if (bite >= CHOMPS) {
+      food.removeFromParent();
+      food = undefined;
+      return false;
+    }
+    rig.head.rotation.x += Math.abs(Math.sin((chewing / CHOMP) * Math.PI * 2)) * 0.22;
+    food.scale.setScalar((0.8 / unit) * (1 - (bite / CHOMPS) * 0.8));
+    return before === 0 || Math.floor(before / CHOMP) !== bite;
+  }
 
   /** Takes off, or lands. */
   function toggleFlight(): void {
@@ -135,37 +168,31 @@ export async function loadDragon(shape: DragonShape) {
     });
   }
 
-  /** Arrows follow the compass: up is north, right is east, however the view is turned. */
-  function update(input: ArrowState, dt: number, ground: Ground): void {
+  /** Arrows are the dragon's own directions: up is forward, down is back, left and right turn it. */
+  function update(input: ArrowState, dt: number, ground: Ground): boolean {
     handleSpace(input.rise, dt);
     const moving = input.right !== 0 || input.forward !== 0;
-    let turned = 0;
-    let travelled = 0;
+    // Its right hand side is a turn towards smaller angles.
+    const turned = -input.right * TURN_SPEED * dt;
+    object.rotation.y += turned;
+    let travelled = 0; // negative when walking backwards
 
-    if (moving) {
-      const x = input.right;
-      const z = -input.forward; // north is -z
-      const difference = Math.atan2(
-        Math.sin(Math.atan2(x, z) - object.rotation.y),
-        Math.cos(Math.atan2(x, z) - object.rotation.y),
-      );
-      // Turn gradually, and slow down while facing the wrong way.
-      turned = Math.sign(difference) * Math.min(Math.abs(difference), TURN_SPEED * dt);
-      object.rotation.y += turned;
-      travelled = (flying ? FLY_SPEED : SPEED) * Math.max(0, Math.cos(difference)) * dt;
+    if (input.forward !== 0) {
+      travelled = input.forward * (flying ? FLY_SPEED : SPEED) * dt;
       // Climbing: on a slope the same step covers less ground.
       const { position } = object;
       const sin = Math.sin(object.rotation.y);
       const cos = Math.cos(object.rotation.y);
-      const slope = flying ? 0 : (ground(position.x + sin, position.z + cos) - ground(position.x, position.z)) / 1;
-      const forwards = travelled / Math.hypot(1, slope);
-      position.x = THREE.MathUtils.clamp(position.x + sin * forwards, -LIMIT, LIMIT);
-      position.z = THREE.MathUtils.clamp(position.z + cos * forwards, -LIMIT, LIMIT);
+      const ahead = Math.sign(travelled); // one unit the way it is going
+      const slope = flying ? 0 : ground(position.x + sin * ahead, position.z + cos * ahead) - ground(position.x, position.z);
+      const along = travelled / Math.hypot(1, slope);
+      position.x = THREE.MathUtils.clamp(position.x + sin * along, -LIMIT, LIMIT);
+      position.z = THREE.MathUtils.clamp(position.z + cos * along, -LIMIT, LIMIT);
     }
 
     // Steps follow the distance walked, so the paws do not slide. Turning also takes steps.
     const stepping = flying ? 0 : travelled / unit + Math.abs(turned) * 3;
-    state.cycle = (state.cycle + stepping / cycleLength(shape.stride)) % 1;
+    state.cycle = THREE.MathUtils.euclideanModulo(state.cycle + stepping / cycleLength(shape.stride), 1);
     state.strength = THREE.MathUtils.damp(state.strength, moving && !flying ? 1 : 0, 8, dt);
     state.air = THREE.MathUtils.damp(state.air, flying ? 1 : 0, 2.5, dt);
     state.turn = THREE.MathUtils.damp(state.turn, turned / (TURN_SPEED * dt || 1), 6, dt);
@@ -174,6 +201,7 @@ export async function loadDragon(shape: DragonShape) {
     standOn(ground, dt);
     animateWalk(rig, state);
     blink?.(dt);
+    return munch(dt);
   }
 
   // Water comes out of here. It follows the head.
@@ -184,7 +212,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, update, toggleFlight, isFlying: () => flying };
+  return { object, mouth, update, chew, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;

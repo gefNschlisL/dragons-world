@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { createCamera } from './camera';
 import { createClock } from './clock';
-import { createCompass } from './compass';
 import { createDayNight } from './dayNight';
 import { loadDragon, type Dragon } from './dragon/dragon';
 import { createFlyButton } from './flyButton';
@@ -38,9 +37,9 @@ addMountain(scene).then((mountain) => {
   ground = mountain;
   updateFood = createFood(scene, mountain); // only now, so that no food lands inside the mountain
 });
-const updateCompass = createCompass();
 const updateClock = createClock();
 const updateHunger = createHunger();
+let hungry = false; // the game starts with a full stomach
 const sound = createSound();
 const readInput = createInput();
 const updateWater = createWater(scene);
@@ -68,16 +67,15 @@ renderer.setAnimationLoop((time) => {
   const input = readInput();
   for (const dragon of dragons) {
     const chosen = dragon === selection();
-    dragon.update(chosen ? input : idle, dt, ground);
+    const bites = dragon.update(chosen ? input : idle, dt, ground);
+    if (bites) sound.bite();
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
   updateFlyButton();
-  updateCompass(camera);
   const { isNight, secondsLeft } = updateSky(camera);
   updateClock(isNight, secondsLeft);
-  const meals = updateFood?.(dragons.map((dragon) => dragon.object)) ?? 0;
-  if (meals > 0) sound.bite();
+  const meals = updateFood?.(dragons, hungry) ?? 0;
   sound.spit(input.spit && !!selection()?.mouth);
-  updateHunger(meals);
+  hungry = updateHunger(meals);
   renderer.render(scene, camera);
 });

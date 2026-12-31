@@ -7,6 +7,12 @@ const AREA = 18; // food appears between -AREA and +AREA
 const EAT_DISTANCE = 1;
 const RETURN_AFTER = 20; // seconds until an eaten piece comes back
 
+/** Whoever can eat: it has a place in the world, and takes the food into its mouth. */
+export interface Eater {
+  object: THREE.Object3D;
+  chew: (food: THREE.Object3D) => void;
+}
+
 /** A piece of meat on a bone, built from simple shapes. */
 function createPiece(): THREE.Group {
   const meat = new THREE.MeshStandardMaterial({ color: '#b5523b', roughness: 0.6 });
@@ -58,7 +64,8 @@ export function createFood(scene: THREE.Scene, ground: Ground) {
 
   const returning = new Map<THREE.Object3D, number>(); // eaten piece -> when it comes back
 
-  return (dragons: THREE.Object3D[]): number => {
+  return (eaters: Eater[], hungry: boolean): number => {
+    const dragons = eaters.map((eater) => eater.object);
     let eaten = 0;
     for (const piece of pieces) {
       const back = returning.get(piece);
@@ -68,11 +75,13 @@ export function createFood(scene: THREE.Scene, ground: Ground) {
         place(piece, dragons);
         piece.visible = true;
       }
+      if (!hungry || eaten > 0) continue; // one piece at a time
       // A dragon flying high above the food does not eat it.
-      const eater = dragons.some(
-        (d) => d.position.y < 1 && Math.hypot(d.position.x - piece.position.x, d.position.z - piece.position.z) < EAT_DISTANCE,
+      const eater = eaters.find(
+        ({ object: d }) => d.position.y < 1 && Math.hypot(d.position.x - piece.position.x, d.position.z - piece.position.z) < EAT_DISTANCE,
       );
       if (!eater) continue;
+      eater.chew(piece.clone());
       eaten++;
       piece.visible = false;
       returning.set(piece, Date.now() + RETURN_AFTER * 1000);
