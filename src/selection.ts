@@ -28,7 +28,7 @@ export function createSelection(element: HTMLElement, camera: THREE.Camera, drag
 
     let nearest = Infinity;
     for (const dragon of dragons) {
-      sphere.center.copy(dragon.object.position).setY(1);
+      sphere.center.copy(dragon.object.position).y += 1;
       if (!ray.ray.intersectSphere(sphere, hit)) continue;
       const distance = hit.distanceTo(ray.ray.origin);
       if (distance < nearest) {
@@ -38,6 +38,7 @@ export function createSelection(element: HTMLElement, camera: THREE.Camera, drag
     }
   });
 
-  // Until the first click, the first dragon (the baby) is the selected one.
-  return (): Dragon | undefined => selected ?? dragons.find((d) => d.mouth) ?? dragons[0];
+  // Until the first click, the first dragon is the selected one.
+  const current = (): Dragon | undefined => selected ?? dragons.find((d) => d.mouth) ?? dragons[0];
+  return Object.assign(current, { clicked: () => selected !== undefined });
 }

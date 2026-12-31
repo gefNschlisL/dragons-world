@@ -43,16 +43,17 @@ export interface WalkState {
   strength: number; // 0 = standing, 1 = full walk
   time: number;
   turn: number; // smoothed turning, -1..1
+  air: number; // 0 = on the floor, 1 = flying
 }
 
 export function animateWalk(rig: Rig, state: WalkState): void {
-  const { cycle, strength, time, turn } = state;
+  const { cycle, strength, time, turn, air } = state;
   const { stride, lift: height, body, headTurn, rise } = rig.shape;
   const size = stride / 1.1; // body movements grow with the size of the model
   const beat = cycle * Math.PI * 2;
   const bob = (Math.cos(beat * 2) * 0.14 * strength + Math.sin(time * 2) * 0.05) * size;
 
-  rig.body.position.y = body.y + (rise - 0.12 * size) * strength + bob;
+  rig.body.position.y = body.y + (rise - 0.12 * size) * strength + rise * air + bob;
   rig.body.rotation.z = Math.sin(beat) * 0.035 * strength;
 
   for (const leg of rig.legs) {
@@ -67,7 +68,10 @@ export function animateWalk(rig: Rig, state: WalkState): void {
       lift = Math.sin(swing * Math.PI) * height;
     }
     const drop = rig.body.position.y - body.y;
-    placePaw(leg, leg.ankle.z + along * strength, leg.ankle.y + lift * strength - drop);
+    // In the air the legs paddle slowly, one after the other.
+    const paddle = time * 5 + offset(leg) * Math.PI * 2;
+    placePaw(leg, leg.ankle.z + along * strength + Math.sin(paddle) * stride * 0.8 * air, // in the air the legs fold up under the body
+      leg.ankle.y + lift * strength + height * (0.8 + Math.cos(paddle) * 0.5) * air - drop);
     leg.foot.rotation.x += (lift / height) * 0.35 * strength;
   }
 
@@ -77,10 +81,15 @@ export function animateWalk(rig: Rig, state: WalkState): void {
   rig.head.rotation.x = -nod * 0.8 * headTurn;
   rig.head.rotation.y = (turn * 0.3 + Math.sin(time * 0.7) * 0.08 * (1 - strength)) * headTurn;
 
+  for (const wing of rig.wings) {
+    wing.bone.rotation.z = wing.side * Math.sin(time * 9) * 0.55 * air;
+  }
+
   rig.tail.forEach((bone, i) => {
     bone.rotation.y =
       Math.sin(beat - i * 0.9) * 0.16 * strength +
       Math.sin(time * 1.6 - i * 0.9) * 0.08 * (1 - strength) +
+      Math.sin(time * 4 - i * 0.9) * 0.28 * air +
       turn * 0.2;
   });
 }

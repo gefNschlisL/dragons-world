@@ -38,46 +38,18 @@ export interface DragonShape {
   tailArea: (x: number, y: number, z: number) => number;
   tailSplit: [number, number, number, number]; // z range of each handover between tail bones
   mouth?: { y: number; z: number };
-  eyelids?: boolean;
+  eyelids?: {
+    eyes: { x: number; y: number }[]; // center of each eye
+    width: number; // half the width of an eye
+    height: number; // half the height of an eye
+    front: number; // the eyes are in front of this z
+    color: string;
+  };
+  wings?: {
+    root: { x: number; y: number; z: number }; // where a wing joins the body (x = from the middle)
+    area: (side: number, y: number, z: number) => number; // side = x measured towards this wing
+  };
 }
-
-export const babyDragon: DragonShape = {
-  file: 'baby_dragon.glb',
-  front: {
-    hip: { y: 3.5, z: 1.1 },
-    knee: { y: 2.1, z: 0.7 },
-    ankle: { y: 0.75, z: 1.9 },
-    x: 1.5,
-    area: (side, y, z) =>
-      ramp(-0.4, 0.5, z) * ramp(3.8, 3.2, z) * ramp(0.3, 0.8, side) * ramp(3.9, 2.6, y),
-  },
-  back: {
-    hip: { y: 3.4, z: -2.9 },
-    knee: { y: 2.0, z: -3.9 },
-    ankle: { y: 0.75, z: -3.0 },
-    x: 1.5,
-    area: (side, y, z) =>
-      ramp(-1.3, -2.1, z) * ramp(-5.2, -4.4, z) * ramp(0.3, 0.8, side) * ramp(3.8, 2.5, y),
-  },
-  stride: 1.1,
-  lift: 0.9,
-  headTurn: 1,
-  rise: 0,
-  body: { y: 3.8, z: -1 },
-  neck: { y: 5.2, z: 2.2 },
-  head: { y: 8.0, z: 3.0 },
-  tail: [
-    { y: 3.2, z: -4.2 },
-    { y: 2.2, z: -6.4 },
-    { y: 2.0, z: -8.8 },
-  ],
-  headArea: (_x, y) => ramp(7.1, 8.0, y),
-  neckArea: (_x, y, z) => ramp(4.8, 6.4, y) * ramp(0, 1.2, z),
-  tailArea: (_x, _y, z) => ramp(-3.6, -4.8, z),
-  tailSplit: [-5.8, -7.0, -8.2, -9.4],
-  mouth: { y: 8.85, z: 6.1 },
-  eyelids: true,
-};
 
 export const waterDragon: DragonShape = {
   file: 'water_dragon.glb',
@@ -118,4 +90,20 @@ export const waterDragon: DragonShape = {
   neckArea: (x, y, z) => ramp(-0.14, -0.04, y) * ramp(0.16, 0.1, Math.abs(x)) * ramp(-0.08, 0.02, z),
   tailArea: (x, y, z) => ramp(-0.12, -0.2, z) * ramp(0.16, 0.11, Math.abs(x)) * ramp(-0.12, -0.2, y),
   tailSplit: [-0.23, -0.3, -0.35, -0.42],
+  mouth: { y: 0.078, z: 0.43 },
+  eyelids: {
+    eyes: [
+      { x: -0.187, y: 0.172 },
+      { x: 0.145, y: 0.172 },
+    ],
+    width: 0.056,
+    height: 0.06,
+    front: 0.22,
+    color: 'rgb(62, 176, 222)',
+  },
+  wings: {
+    root: { x: 0.17, y: -0.03, z: -0.03 },
+    area: (side, y, z) =>
+      ramp(0.17, 0.25, side) * ramp(0.17, 0.13, y) * ramp(-0.25, -0.2, y) * ramp(0.09, 0.03, z),
+  },
 };

@@ -18,6 +18,7 @@ export interface Rig {
   neck: THREE.Bone;
   head: THREE.Bone;
   tail: THREE.Bone[];
+  wings: { bone: THREE.Bone; side: number }[];
   legs: Leg[];
   geometry: THREE.BufferGeometry;
   headPlace: THREE.Vector3;
@@ -65,6 +66,13 @@ export function buildRig(model: THREE.Object3D, shape: DragonShape): Rig {
     }),
   );
 
+  const wings = shape.wings
+    ? [-1, 1].map((side) => {
+        const { x, y, z } = shape.wings!.root;
+        return { side, bone: addBone(new THREE.Vector3(side * x, y, z), body) };
+      })
+    : [];
+
   // Decide how much each bone pulls each vertex.
   const geometry = mesh.geometry;
   const position = geometry.getAttribute('position');
@@ -83,6 +91,8 @@ export function buildRig(model: THREE.Object3D, shape: DragonShape): Rig {
       pull.set(bone, (pull.get(bone) ?? 0) + value);
       rest -= value;
     };
+
+    for (const wing of wings) give(wing.bone, shape.wings!.area(x * wing.side, y, z));
 
     for (const leg of legIndexes) {
       const inLeg = leg.area(x * leg.side, y, z);
@@ -138,6 +148,7 @@ export function buildRig(model: THREE.Object3D, shape: DragonShape): Rig {
     neck: bones[neck]!,
     head: bones[head]!,
     tail: tail.map((i) => bones[i]!),
+    wings: wings.map((wing) => ({ side: wing.side, bone: bones[wing.bone]! })),
     legs: legIndexes.map((leg) => ({
       ...leg,
       upper: bones[leg.upper]!,
