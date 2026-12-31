@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createBlink } from './blink';
 import { buildRig } from './rig';
 import type { Ground } from '../mountain';
-import type { Blocked } from '../scenery/scenery';
 import type { DragonShape } from './shapes';
 import { animateWalk, cycleLength, type WalkState } from './walk';
 
@@ -23,6 +22,8 @@ const CHOMP = 0.9; // seconds for one chew
 const CHOMPS = 3; // chews until the food is gone
 const JUMP_TIME = 0.9; // seconds in the air
 const JUMP_HEIGHT = 1.2;
+const FLIP_TIME = 1; // seconds for one backflip
+const BANK = 0.8; // radians it leans while turning in the air
 const LURK_TIME = 0.5; // seconds it lies in wait at least, before it can pounce
 
 /** The file may scale its mesh internally (for example 0.01). */
@@ -55,9 +56,14 @@ export async function loadDragon(shape: DragonShape) {
   model.position.z -= center.z;
 
   const object = new THREE.Group();
-  object.add(model);
+  // Flips and banking turn around the middle of the body, not around the paws.
+  const pivot = new THREE.Group();
+  pivot.position.y = HEIGHT / 2;
+  model.position.y -= HEIGHT / 2;
+  pivot.add(model);
+  object.add(pivot);
   object.rotation.order = 'YXZ'; // first turn to the heading, then lean with the slope
-  model.updateMatrixWorld(true);
+  object.updateMatrixWorld(true);
   const rig = buildRig(model, shape);
   const blink = shape.eyelids ? createBlink(rig.geometry, shape.eyelids, rig.head, rig.headPlace) : undefined;
 
@@ -121,6 +127,13 @@ export async function loadDragon(shape: DragonShape) {
       return true;
     }
     return false;
+  }
+
+  let flipping = FLIP_TIME; // seconds since the backflip began
+
+  /** Turns over backwards, if it is in the air. */
+  function flip(): void {
+    if (flying && flipping >= FLIP_TIME) flipping = 0;
   }
 
   /** Takes off, or lands. */
@@ -194,7 +207,7 @@ export async function loadDragon(shape: DragonShape) {
   }
 
   /** Arrows are the dragon's own directions: up is forward, down is back, left and right turn it. */
-  function update(input: ArrowState, dt: number, ground: Ground, blocked: Blocked): boolean {
+  function update(input: ArrowState, dt: number, ground: Ground): boolean {
     handleSpace(input.rise, dt);
     const moving = input.right !== 0 || input.forward !== 0;
     if (moving || flying) waiting = false;
@@ -212,12 +225,8 @@ export async function loadDragon(shape: DragonShape) {
       const ahead = Math.sign(travelled); // one unit the way it is going
       const slope = flying ? 0 : ground(position.x + sin * ahead, position.z + cos * ahead) - ground(position.x, position.z);
       const along = travelled / Math.hypot(1, slope);
-      // Walls stop it: look where its nose is about to be.
-      const nose = (x: number, z: number) => blocked(x + sin * ahead * 0.7, z + cos * ahead * 0.7, position.y);
-      const x = THREE.MathUtils.clamp(position.x + sin * along, -LIMIT, LIMIT);
-      const z = THREE.MathUtils.clamp(position.z + cos * along, -LIMIT, LIMIT);
-      if (!nose(x, z) || nose(position.x, position.z)) position.set(x, position.y, z);
-      else travelled = 0;
+      position.x = THREE.MathUtils.clamp(position.x + sin * along, -LIMIT, LIMIT);
+      position.z = THREE.MathUtils.clamp(position.z + cos * along, -LIMIT, LIMIT);
     }
 
     // Steps follow the distance walked, so the paws do not slide. Turning also takes steps.
@@ -235,6 +244,10 @@ export async function loadDragon(shape: DragonShape) {
     standOn(ground, dt);
     object.position.y += arc * JUMP_HEIGHT * (1 - state.air);
     animateWalk(rig, state);
+    flipping = Math.min(FLIP_TIME, flipping + dt);
+    const done = THREE.MathUtils.smoothstep(flipping / FLIP_TIME, 0, 1);
+    pivot.rotation.x = -done * Math.PI * 2; // nose up and all the way over
+    pivot.rotation.z = THREE.MathUtils.damp(pivot.rotation.z, flying ? input.right * BANK : 0, 5, dt);
     blink?.(dt);
     return munch(dt);
   }
@@ -247,7 +260,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, update, lurk, chew, isChewing: () => food !== undefined, toggleFlight, isFlying: () => flying };
+  return { object, mouth, update, flip, lurk, chew, isChewing: () => food !== undefined, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;

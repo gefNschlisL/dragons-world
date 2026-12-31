@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import type { Ground } from '../mountain';
+import { isGrass } from './scenery';
+import { wettable } from './wetness';
+import { createSwayingMaterial } from './wind';
+
+const HEIGHT = 0.55;
+const PATCHES = 90; // small groups of flowers
+const IN_PATCH = 5;
+const PETALS = ['#ff6f9c', '#ffffff', '#ffd23f', '#b07cff', '#ff5a4f'];
+
+/** A stem with five petals around a yellow middle. */
+function createFlower(petal: THREE.Color): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const triangle = (color: THREE.Color, a: number[], b: number[], c: number[]) => {
+    // Once from each side, so that both sides are lit the same.
+    positions.push(...a, ...b, ...c, ...b, ...a, ...c);
+    for (let i = 0; i < 6; i++) colors.push(color.r, color.g, color.b);
+  };
+  const around = (angle: number, radius: number, y: number) => [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
+
+  triangle(new THREE.Color('#3f7f3a'), [-0.015, 0, 0], [0.015, 0, 0], [0, HEIGHT, 0]);
+  const yellow = new THREE.Color('#ffb300');
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2;
+    const center = [0, HEIGHT, 0];
+    const tip = around(angle, 0.14, HEIGHT + 0.03);
+    triangle(petal, center, around(angle - 0.55, 0.09, HEIGHT + 0.02), tip);
+    triangle(petal, center, tip, around(angle + 0.55, 0.09, HEIGHT + 0.02));
+    triangle(yellow, [0, HEIGHT + 0.045, 0], around(angle, 0.045, HEIGHT + 0.025), around(angle + Math.PI * 0.4, 0.045, HEIGHT + 0.025));
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  return geometry;
+}
+
+/** Patches of flowers on the grass, one colour in each. They sway with the same wind. */
+export function addFlowers(scene: THREE.Scene, ground: Ground): void {
+  const places: THREE.Matrix4[][] = PETALS.map(() => []);
+  const turn = new THREE.Quaternion(); // none: the wind is worked out in the world's directions
+  const size = new THREE.Vector3();
+  for (let patch = 0; patch < PATCHES; patch++) {
+    const x = THREE.MathUtils.randFloatSpread(37);
+    const z = THREE.MathUtils.randFloatSpread(37);
+    for (let i = 0; i < IN_PATCH; i++) {
+      const at = new THREE.Vector3(x + THREE.MathUtils.randFloatSpread(1.6), 0, z + THREE.MathUtils.randFloatSpread(1.6));
+      if (!isGrass(ground, at.x, at.z)) continue;
+      size.setScalar(0.8 + Math.random() * 0.4);
+      places[patch % PETALS.length]!.push(new THREE.Matrix4().compose(at, turn, size));
+    }
+  }
+
+  const material = wettable(createSwayingMaterial(HEIGHT));
+  PETALS.forEach((color, kind) => {
+    const flowers = new THREE.InstancedMesh(createFlower(new THREE.Color(color)), material, places[kind]!.length);
+    places[kind]!.forEach((place, i) => flowers.setMatrixAt(i, place));
+    flowers.receiveShadow = true;
+    flowers.frustumCulled = false;
+    scene.add(flowers);
+  });
+}

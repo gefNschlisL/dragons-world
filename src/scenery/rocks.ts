@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addShadows } from '../world';
+import { wettable } from './wetness';
 
 // x, z, radius, height
 const ROCKS = [
@@ -19,7 +20,7 @@ export function rockHeight(x: number, z: number): number {
 }
 
 export function addRocks(scene: THREE.Scene): void {
-  const material = new THREE.MeshStandardMaterial({ color: '#8b8f96', roughness: 0.9, flatShading: true });
+  const material = wettable(new THREE.MeshStandardMaterial({ color: '#8b8f96', roughness: 0.9, flatShading: true }));
   for (const [x, z, radius, height] of ROCKS) {
     const geometry = new THREE.IcosahedronGeometry(1, 1);
     const points = geometry.getAttribute('position');

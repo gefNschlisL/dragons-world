@@ -8,9 +8,10 @@
       body { margin: 0; overflow: hidden; }
       canvas { display: block; }
       #clock { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); direction: ltr; padding: 6px 14px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); color: #fff; font: 16px sans-serif; font-variant-numeric: tabular-nums; }
-      #hunger { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); direction: ltr; display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); font: 14px sans-serif; }
-      #hunger div { width: 110px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
-      #hunger i { display: block; height: 100%; }
+      #status { position: fixed; transform: translate(-50%, -100%); direction: ltr; padding: 4px 8px; border-radius: 10px; background: rgba(20, 30, 50, 0.7); font: 11px sans-serif; pointer-events: none; }
+      #status p { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
+      #status b { width: 70px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+      #status i { display: block; height: 100%; }
       /* The picture has a white margin: show only the button itself. */
       #hunt { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: 220px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -66.5px -27px / 353.6px 117.9px; clip-path: polygon(8.5% 1%, 91.8% 1%, 97% 31%, 100% 50%, 97% 69%, 92% 99%, 8.3% 99%, 3.3% 69%, 0.3% 50%, 3.3% 31%); }
       #hunt:hover, #hunt.on { filter: brightness(1.25); }

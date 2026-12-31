@@ -1,12 +1,10 @@
 import type * as THREE from 'three';
 import type { ArrowState, Dragon } from './dragon/dragon';
-import type { Blocked } from './scenery/scenery';
 
 const SPRINT = 1.4; // it runs a little faster than its usual walk, or it would hardly ever catch
-const DETOURS = [0, 0.9, -0.9, 1.8, -1.8, 2.7]; // radians: ways around a wall
 
-/** The "hunt" button: the dragon chases the nearest animal by itself until it catches one. */
-export function createHunt(blocked: Blocked) {
+/** The "hunt" button: the dragon chases one animal after another by itself until it is full. */
+export function createHunt() {
   const button = document.createElement('button');
   button.id = 'hunt';
   button.setAttribute('aria-label', 'לצוד');
@@ -15,7 +13,7 @@ export function createHunt(blocked: Blocked) {
 
   let hunting = false;
   button.addEventListener('click', () => {
-    hunting = !hunting; // a second press calls it back
+    hunting = true;
     button.blur(); // so that the keys keep working
   });
 
@@ -27,21 +25,17 @@ export function createHunt(blocked: Blocked) {
     nearest: (from: THREE.Vector3) => THREE.Vector3 | undefined,
   ): ArrowState => {
     button.disabled = !hungry; // a full dragon does not hunt
-    // It stops after a catch, when full, and when the player takes over.
-    if (!hungry || dragon.isChewing() || input.right || input.forward || input.rise) hunting = false;
+    if (!hungry) hunting = false; // only a full stomach stops it
     button.classList.toggle('on', hunting);
-    if (!hunting) return input;
+    // While it chews, or while the player moves it, the hunt waits.
+    if (!hunting || dragon.isChewing() || input.right || input.forward || input.rise) return input;
     if (dragon.isFlying()) dragon.toggleFlight(); // food is on the ground
 
     const { position, rotation } = dragon.object;
     const target = nearest(position);
     if (!target) return input;
     const wanted = Math.atan2(target.x - position.x, target.z - position.z);
-    const heading =
-      DETOURS.map((turn) => wanted + turn).find(
-        (angle) => !blocked(position.x + Math.sin(angle) * 1.3, position.z + Math.cos(angle) * 1.3, position.y),
-      ) ?? wanted;
-    const difference = Math.atan2(Math.sin(heading - rotation.y), Math.cos(heading - rotation.y));
+    const difference = Math.atan2(Math.sin(wanted - rotation.y), Math.cos(wanted - rotation.y));
     return {
       right: Math.max(-1, Math.min(1, -difference * 4)),
       forward: Math.abs(difference) < 1 ? SPRINT : 0,

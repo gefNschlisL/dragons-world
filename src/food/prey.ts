@@ -11,6 +11,7 @@ const RUN = 1.35; // a little slower than a walking dragon
 const STROLL = 0.4;
 const CATCH_DISTANCE = 1.1;
 const RETURN_AFTER = 20; // seconds until a new one appears
+const DRIES_IN = 3 * 60; // seconds
 
 /** Whoever hunts: it has a place in the world, and takes its catch into its mouth. */
 export interface Hunter {
@@ -59,7 +60,8 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
     place(object, []);
     addShadows(object);
     scene.add(object);
-    return { object, heading: Math.random() * Math.PI * 2, hop: Math.random() * 3, back: 0 };
+    const fur = (object.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    return { object, fur, dryColor: fur.color.clone(), wet: 0, heading: Math.random() * Math.PI * 2, hop: Math.random() * 3, back: 0 };
   });
 
   /** Where the closest animal is, if there is any. */
@@ -69,6 +71,14 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
       if (object.visible && (!best || object.position.distanceTo(from) < best.distanceTo(from))) best = object.position;
     }
     return best;
+  }
+
+  /** A drop of water is here: an animal it touches gets wet. */
+  function splash(drop: THREE.Vector3): void {
+    for (const animal of animals) {
+      const { x, y, z } = animal.object.position;
+      if (Math.abs(drop.y - y - 0.45) < 0.6 && Math.hypot(drop.x - x, drop.z - z) < 0.55) animal.wet = 1;
+    }
   }
 
   function update(hunters: Hunter[], hungry: boolean, dt: number): void {
@@ -106,6 +116,10 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
         object.rotation.y = open;
       }
       animal.hop += dt * (scared ? 12 : 5);
+      // Wet fur is darker, and every so often the animal shakes it.
+      animal.wet = Math.max(0, animal.wet - dt / DRIES_IN);
+      animal.fur.color.copy(animal.dryColor).multiplyScalar(1 - 0.5 * Math.sqrt(animal.wet));
+      object.rotation.z = animal.hop % 14 < 5 ? Math.sin(animal.hop * 9) * 0.3 * Math.sqrt(animal.wet) : 0;
       object.position.y = Math.abs(Math.sin(animal.hop)) * (scared ? 0.25 : 0.08);
 
       // A dragon that is full, busy eating or flying high does not catch it.
@@ -114,9 +128,10 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
       closest.chew(createMeat());
       caught = true;
       object.visible = false;
+      animal.wet = 0;
       animal.back = Date.now() + RETURN_AFTER * 1000;
     }
   }
 
-  return { update, nearest };
+  return { update, nearest, splash };
 }

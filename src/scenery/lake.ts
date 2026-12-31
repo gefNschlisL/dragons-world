@@ -1,34 +1,99 @@
 import * as THREE from 'three';
 
-export const LAKE = { x: 11, z: -9, radius: 4.5, depth: 0.5 };
-const SLOPE = 1.2; // width of the sloping shore
+export const LAKE = { x: 11, z: -9, radius: 4.5, depth: 0.9 };
+const SLOPE = 3; // width of the sloping shore
+const RINGS = 20; // of the bottom, from the middle to the shore
+const POINTS = 96; // around the shore
+
+/** The distance from the middle to the shore in each direction: bays and headlands, not a circle. */
+function shore(angle: number): number {
+  return LAKE.radius * (1 + 0.2 * Math.sin(2 * angle + 0.6) + 0.11 * Math.sin(3 * angle + 2.1) + 0.05 * Math.sin(7 * angle));
+}
+
+/** The shore line, shrunk towards the middle: `share` 1 is the shore itself. */
+function outline(share = 1): { x: number; z: number }[] {
+  return Array.from({ length: POINTS }, (_, i) => {
+    const angle = (i / POINTS) * Math.PI * 2;
+    const radius = shore(angle) * share;
+    return { x: LAKE.x + Math.cos(angle) * radius, z: LAKE.z + Math.sin(angle) * radius };
+  });
+}
+
+/** The shore line for a flat shape that is later laid down, which turns z around. */
+export const lakeOutline = () => outline().map(({ x, z }) => new THREE.Vector2(x, -z));
 
 /** How far the bottom is below the floor: 0 outside the lake. */
 export function lakeBottom(x: number, z: number): number {
-  const inside = LAKE.radius - Math.hypot(x - LAKE.x, z - LAKE.z);
-  return inside > 0 ? -LAKE.depth * Math.min(1, inside / SLOPE) : 0;
+  const inside = shore(Math.atan2(z - LAKE.z, x - LAKE.x)) - Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (inside <= 0) return 0;
+  const down = THREE.MathUtils.smoothstep(inside / SLOPE, 0, 1);
+  // Mounds and hollows, which fade out towards the shore.
+  const bumps = 0.2 * Math.sin(x * 2.1 + z * 0.8) * Math.sin(z * 1.7 - x * 0.6) + 0.08 * Math.sin(x * 4.3) * Math.sin(z * 3.9);
+  return Math.min(0, -LAKE.depth * down + bumps * Math.min(1, inside));
+}
+
+/** The sandy bottom, darker where it is deeper. */
+function createBed(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const sand = new THREE.Color('#c9b277');
+  const mud = new THREE.Color('#5f5436');
+  const color = new THREE.Color();
+  for (let ring = 0; ring <= RINGS; ring++) {
+    for (const { x, z } of outline(ring / RINGS)) {
+      const y = ring === RINGS ? 0 : lakeBottom(x, z);
+      positions.push(x, y, z);
+      color.copy(sand).lerp(mud, Math.min(1, -y / LAKE.depth));
+      colors.push(color.r, color.g, color.b);
+    }
+  }
+  for (let ring = 0; ring < RINGS; ring++) {
+    for (let i = 0; i < POINTS; i++) {
+      const a = ring * POINTS + i;
+      const b = ring * POINTS + ((i + 1) % POINTS);
+      indices.push(a, b + POINTS, a + POINTS, a, b, b + POINTS);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Pebbles that lie on the bottom. */
+function createStones(): THREE.Group {
+  const stones = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ color: '#7d8188', roughness: 0.9, flatShading: true });
+  const geometry = new THREE.IcosahedronGeometry(1, 0);
+  for (let i = 0; i < 45; i++) {
+    const angle = i * 2.4; // spreads them evenly, like seeds in a sunflower
+    const radius = shore(angle) * 0.92 * Math.sqrt((i + 0.5) / 45);
+    const x = LAKE.x + Math.cos(angle) * radius;
+    const z = LAKE.z + Math.sin(angle) * radius;
+    const stone = new THREE.Mesh(geometry, material);
+    const size = 0.08 + ((i * 7) % 5) * 0.035;
+    stone.scale.set(size, size * 0.6, size * 0.8);
+    stone.position.set(x, lakeBottom(x, z) + size * 0.2, z);
+    stone.rotation.y = i;
+    stone.receiveShadow = true;
+    stones.add(stone);
+  }
+  return stones;
 }
 
 export function addLake(scene: THREE.Scene): void {
-  const { x, z, radius, depth } = LAKE;
-  const profile = [
-    new THREE.Vector2(0, -depth),
-    new THREE.Vector2(radius - SLOPE, -depth),
-    new THREE.Vector2(radius, 0),
-  ];
-  const bed = new THREE.Mesh(
-    new THREE.LatheGeometry(profile, 64),
-    new THREE.MeshLambertMaterial({ color: '#b9a36b', side: THREE.DoubleSide }),
-  );
-  bed.position.set(x, 0, z);
+  const bed = new THREE.Mesh(createBed(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   bed.receiveShadow = true;
 
   const water = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 64),
-    new THREE.MeshStandardMaterial({ color: '#2f8fd8', roughness: 0.15, transparent: true, opacity: 0.65, depthWrite: false }),
+    new THREE.ShapeGeometry(new THREE.Shape(lakeOutline())),
+    new THREE.MeshStandardMaterial({ color: '#2f8fd8', roughness: 0.15, transparent: true, opacity: 0.45, depthWrite: false }),
   );
   water.rotation.x = -Math.PI / 2;
-  water.position.set(x, -0.06, z);
+  water.position.y = -0.06;
   water.receiveShadow = true;
-  scene.add(bed, water);
+  scene.add(bed, createStones(), water);
 }

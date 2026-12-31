@@ -1,0 +1,27 @@
+import * as THREE from 'three';
+import type { Stats } from './stats';
+
+const ABOVE = 2.5; // world units from the dragon's feet to the bars
+const BARS = [
+  ['health', '❤️', '#e5484d'],
+  ['food', '🍖', '#5ecb6b'],
+  ['energy', '⚡', '#f5c542'],
+] as const;
+
+/** Three small bars floating over the dragon's head. */
+export function createStatusBars() {
+  const panel = document.createElement('div');
+  panel.id = 'status';
+  panel.innerHTML = BARS.map(([name, icon, color]) => `<p id="${name}"><span>${icon}</span><b><i style="background: ${color}"></i></b></p>`).join('');
+  document.body.appendChild(panel);
+  const fills = BARS.map(([name]) => [name, panel.querySelector<HTMLElement>(`#${name} i`)!] as const);
+  const point = new THREE.Vector3();
+
+  return (stats: Stats, dragon: THREE.Object3D | undefined, camera: THREE.Camera): void => {
+    for (const [name, fill] of fills) fill.style.width = `${stats[name] * 100}%`;
+    if (dragon) point.copy(dragon.position).setY(dragon.position.y + ABOVE).project(camera);
+    panel.hidden = !dragon || point.z > 1; // behind the camera
+    panel.style.left = `${((point.x + 1) / 2) * window.innerWidth}px`;
+    panel.style.top = `${((1 - point.y) / 2) * window.innerHeight}px`;
+  };
+}

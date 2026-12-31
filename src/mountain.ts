@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { wettable } from './scenery/wetness';
 import { addShadows } from './world';
 
 const WIDTH = 26;
@@ -70,6 +71,9 @@ export async function addMountain(scene: THREE.Scene): Promise<Ground> {
   // With no surroundings to reflect, a metallic surface looks grey and dull.
   model.traverse((child) => {
     if (child instanceof THREE.Mesh) (child.material as THREE.MeshStandardMaterial).metalness = 0;
+  });
+  model.traverse((child) => {
+    if (child instanceof THREE.Mesh) wettable(child.material as THREE.Material);
   });
   addShadows(model);
   scene.add(model);

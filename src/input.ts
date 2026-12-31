@@ -1,8 +1,8 @@
-/** Remembers which game keys (arrows, WASD, Q, E and space) are held down. */
+/** Remembers which game keys (arrows, WASD, Q, E, R and space) are held down. */
 export function createInput() {
   const pressed = new Set<string>();
 
-  const keys = /^(Arrow|Key[WASDEQ]$|Space$)/;
+  const keys = /^(Arrow|Key[WASDEQR]$|Space$)/;
 
   window.addEventListener('keydown', (e) => {
     if (!keys.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -20,6 +20,7 @@ export function createInput() {
     forward: axis(['ArrowDown', 'KeyS'], ['ArrowUp', 'KeyW']),
     spit: pressed.has('KeyE'),
     jump: pressed.has('KeyQ'),
+    flip: pressed.has('KeyR'),
     rise: pressed.has('Space'),
   });
 }
