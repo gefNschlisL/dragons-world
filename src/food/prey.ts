@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Blocked } from '../camp/camp';
 import type { Ground } from '../mountain';
 import { isGrass } from '../scenery/scenery';
 import { addShadows } from '../world';
@@ -44,7 +45,7 @@ function createAnimal(): THREE.Group {
 }
 
 /** Animals that run away from dragons. A caught one turns into meat, which is eaten bite by bite. */
-export function createPrey(scene: THREE.Scene, ground: Ground) {
+export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked) {
   function place(animal: THREE.Object3D, hunters: Hunter[]): void {
     for (let attempt = 0; attempt < 50; attempt++) {
       const x = THREE.MathUtils.randFloatSpread(AREA * 2);
@@ -107,7 +108,7 @@ export function createPrey(scene: THREE.Scene, ground: Ground) {
       const open = [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4].map((turn) => animal.heading + turn).find((heading) => {
         const x = object.position.x + Math.sin(heading) * 0.6;
         const z = object.position.z + Math.cos(heading) * 0.6;
-        return Math.abs(x) < AREA && Math.abs(z) < AREA && isGrass(ground, x, z);
+        return Math.abs(x) < AREA && Math.abs(z) < AREA && isGrass(ground, x, z) && (!blocked(x, z, 0) || blocked(object.position.x, object.position.z, 0));
       });
       if (open !== undefined) {
         if (!scared) animal.heading = open;

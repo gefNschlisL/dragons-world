@@ -46,11 +46,12 @@ export interface WalkState {
   air: number; // 0 = on the floor, 1 = flying
   jump: number; // 0 = not jumping, 1 = at the top of a jump
   crouch: number; // 0 = upright, 1 = lying in wait: chest down, back end up
+  curl: number; // 0 = awake, 1 = curled up asleep
   feet: number[]; // for each leg: how far the ground under it is above or below the body (model units)
 }
 
 export function animateWalk(rig: Rig, state: WalkState): void {
-  const { cycle, strength, time, turn, air, jump, crouch } = state;
+  const { cycle, strength, time, turn, air, jump, crouch, curl } = state;
   const pitch = 0.5 * crouch;
   const { stride, lift: height, body, headTurn, rise } = rig.shape;
   const size = stride / 1.1; // body movements grow with the size of the model
@@ -58,6 +59,7 @@ export function animateWalk(rig: Rig, state: WalkState): void {
   const bob = (Math.cos(beat * 2) * 0.14 * strength + Math.sin(time * 2) * 0.05) * size;
 
   rig.body.position.y = body.y + (rise - 0.12 * size) * strength + rise * air + bob + 0.02 * crouch; // a touch higher, so the hind legs straighten
+  rig.body.position.y -= 0.09 * curl; // lying down: the legs fold under it
   rig.body.rotation.z = Math.sin(beat) * 0.035 * strength;
   rig.body.rotation.x = pitch;
 
@@ -102,6 +104,12 @@ export function animateWalk(rig: Rig, state: WalkState): void {
   rig.head.rotation.x = -nod * 0.8 * headTurn - jump * 0.35 - pitch * 0.9; // eyes on the prey, and up to growl
   rig.head.rotation.y = (turn * 0.3 + Math.sin(time * 0.7) * 0.08 * (1 - strength)) * headTurn;
 
+  // Curled up: the head rests low and to one side.
+  rig.neck.rotation.y += curl * 0.45;
+  rig.head.rotation.x += curl * 0.4;
+  rig.head.rotation.y += curl * 0.45;
+  rig.head.rotation.z = curl * 0.25;
+
   for (const wing of rig.wings) {
     wing.bone.rotation.z = wing.side * Math.sin(time * 9) * 0.55 * air;
   }
@@ -111,6 +119,7 @@ export function animateWalk(rig: Rig, state: WalkState): void {
       Math.sin(beat - i * 0.9) * 0.16 * strength +
       Math.sin(time * 1.6 - i * 0.9) * 0.08 * (1 - strength) +
       Math.sin(time * 4 - i * 0.9) * 0.28 * air +
-      turn * 0.2;
+      turn * 0.2 -
+      curl * 0.7; // wrapped around, towards the head
   });
 }

@@ -40,5 +40,5 @@ export function createSelection(element: HTMLElement, camera: THREE.Camera, drag
 
   // Until the first click, the first dragon is the selected one.
   const current = (): Dragon | undefined => selected ?? dragons.find((d) => d.mouth) ?? dragons[0];
-  return Object.assign(current, { clicked: () => selected !== undefined });
+  return current;
 }

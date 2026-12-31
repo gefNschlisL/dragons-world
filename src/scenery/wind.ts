@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 
 // Shared by every plant: the same wind, and the same dragon walking through.
-const uniforms = { time: { value: 0 }, walker: { value: new THREE.Vector3(0, 100, 0) } };
+const uniforms = {
+  time: { value: 0 },
+  walker: { value: new THREE.Vector3(0, 100, 0) },
+  clearing: { value: new THREE.Vector3(0, 0, 0) }, // x, z, radius
+};
+
+/** No plants grow in this circle. */
+export function clearPlants(x: number, z: number, radius: number): void {
+  uniforms.clearing.value.set(x, z, radius);
+}
+
+/** The clock of the wind, for other things that it moves. */
+export const windTime = uniforms.time;
 
 export function updateWind(dt: number, dragon: THREE.Object3D | undefined): void {
   uniforms.time.value += dt;
@@ -17,7 +29,7 @@ export function createSwayingMaterial(height: number): THREE.MeshLambertMaterial
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float time;\nuniform vec3 walker;')
+      .replace('#include <common>', '#include <common>\nuniform float time;\nuniform vec3 walker;\nuniform vec3 clearing;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -33,7 +45,8 @@ export function createSwayingMaterial(height: number): THREE.MeshLambertMaterial
         float near = (1.0 - smoothstep(0.4, 1.4, length(away))) * (1.0 - smoothstep(0.5, 1.5, walker.y));
         push += normalize(away + 0.001) * near * 0.45;
         transformed.xz += push * tip * tip / size;
-        transformed.y *= 1.0 - near * 0.6;`,
+        transformed.y *= 1.0 - near * 0.6;
+        if (distance(root.xz, clearing.xy) < clearing.z) transformed = vec3(0.0);`,
       );
   };
   // Plants of different heights need different programs.

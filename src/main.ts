@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { createCamera } from './camera';
+import { createCamp, type Blocked } from './camp/camp';
+import { createCave } from './cave/cave';
 import { createClock } from './clock';
 import { createDayNight } from './dayNight';
 import { loadDragon, type Dragon } from './dragon/dragon';
-import { createFlyButton } from './flyButton';
 import { createPrey } from './food/prey';
 import { createHunt } from './hunt';
 import { waterDragon } from './dragon/shapes';
 import { createInput } from './input';
+import { createPointer } from './pointer';
 import { addMountain, type Ground } from './mountain';
 import { addFlowers } from './scenery/flowers';
 import { createGrass } from './scenery/grass';
 import { addScenery, withScenery } from './scenery/scenery';
+import { createSplashes } from './scenery/splashes';
 import { dry, soak } from './scenery/wetness';
 import { updateWind } from './scenery/wind';
 import { createSelection } from './selection';
@@ -30,7 +33,7 @@ document.body.appendChild(renderer.domElement);
 const world = createWorld();
 const { scene } = world;
 const updateSky = createDayNight(world);
-const { camera } = createCamera(renderer.domElement, () => (selection() ?? dragons[0])?.object);
+const { camera, controls } = createCamera(renderer.domElement, () => (selection() ?? dragons[0])?.object);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -46,14 +49,19 @@ addMountain(scene).then((mountain) => {
   ground = withScenery(mountain);
   updateGrass = createGrass(scene, ground, world.floor); // none grows under the mountain
   addFlowers(scene, ground);
-  updatePrey = createPrey(scene, ground); // only now, so that no animal lands inside the mountain
+  updatePrey = createPrey(scene, ground, camp.blocked); // only now, so that no animal lands inside the mountain
 });
+const updateSplashes = createSplashes(scene);
+const camp = createCamp(scene, () => ground, () => dragons[0]?.object);
+const cave = createCave(scene, camera, controls);
+const blocked: Blocked = (x, z, y) => camp.blocked(x, z, y) || cave.blocked(x, z, y);
 const updateClock = createClock();
 const updateStats = createStats();
 const updateStatusBars = createStatusBars();
 let hungry = false; // the game starts with a full stomach
-const hunt = createHunt();
+const hunt = createHunt(blocked);
 const sound = createSound();
+createPointer(sound.click);
 const readInput = createInput();
 const updateWater = createWater(
   scene,
@@ -74,9 +82,6 @@ for (const [shape, x] of [[waterDragon, 9]] as const) {
 }
 
 const selection = createSelection(renderer.domElement, camera, dragons);
-const updateFlyButton = createFlyButton(() =>
-  selection.clicked() || selection()?.isFlying() ? selection() : undefined,
-);
 const idle = { right: 0, forward: 0, rise: false };
 
 renderer.setAnimationLoop((time) => {
@@ -85,29 +90,33 @@ renderer.setAnimationLoop((time) => {
   const input = readInput();
   let bites = 0;
   let activity: Activity = 'resting';
+  let burning = false;
   for (const dragon of dragons) {
     const chosen = dragon === selection();
-    const arrows = hunt(dragon, chosen ? input : idle, hungry, (from) => updatePrey?.nearest(from));
+    const arrows = hunt(dragon, chosen ? input : idle, hungry, (from) => (cave.holds(from) ? undefined : updatePrey?.nearest(from)));
     if (chosen && input.flip) dragon.flip();
     if (dragon.lurk(chosen && input.jump, dt)) sound.growl();
     const { x, z } = dragon.object.position;
-    if (dragon.update(arrows, dt, ground)) {
+    if (dragon.update(arrows, dt, ground, blocked, camp.inside(dragon.object.position))) {
       sound.bite();
       bites++;
     }
     const walked = Math.hypot(dragon.object.position.x - x, dragon.object.position.z - z) > 0.001;
-    activity = dragon.isFlying() ? 'flying' : walked ? 'walking' : 'resting';
+    activity = dragon.isFlying() ? 'flying' : walked ? 'walking' : dragon.isAsleep() ? 'sleeping' : 'resting';
+    burning = camp.inFire(dragon.object.position);
+    cave.update(dragon);
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
   dry();
+  updateSplashes(dt, dragons[0]?.object);
+  camp.update(dt);
   updateWind(dt, dragons[0]?.object);
   updateGrass?.();
-  updateFlyButton();
   const { isNight, secondsLeft } = updateSky(camera);
   updateClock(isNight, secondsLeft);
   updatePrey?.update(dragons, hungry, dt);
   sound.spit(input.spit && !!selection()?.mouth);
-  const stats = updateStats(bites / 3, activity); // a meal is three bites
+  const stats = updateStats(bites / 3, activity, burning); // a meal is three bites
   hungry = stats.food < FULL;
   updateStatusBars(stats, dragons[0]?.object, camera);
   renderer.render(scene, camera);

@@ -79,7 +79,13 @@ export function createBlink(
   let wait = 2; // seconds until the next blink
   let progress = -1; // seconds since the current blink started, -1 = not blinking
 
-  return (dt: number): void => {
+  return (dt: number, asleep: boolean): void => {
+    if (asleep) {
+      progress = -1;
+      closed.value = 1;
+      lids.forEach((lid) => (lid.visible = true));
+      return;
+    }
     if (progress < 0) {
       wait -= dt;
       if (wait <= 0) progress = 0;

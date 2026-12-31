@@ -7,6 +7,9 @@
     <style>
       body { margin: 0; overflow: hidden; }
       canvas { display: block; }
+      /* The mouse pointer, everywhere: an arrow, and a hand while pressing. The numbers are where the tip is. */
+      html, canvas, button { cursor: url(assets/cursor.png) 2 0, auto !important; }
+      html.pressing, .pressing canvas, .pressing button { cursor: url(assets/cursor_press.png) 9 1, pointer !important; }
       #clock { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); direction: ltr; padding: 6px 14px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); color: #fff; font: 16px sans-serif; font-variant-numeric: tabular-nums; }
       #status { position: fixed; transform: translate(-50%, -100%); direction: ltr; padding: 4px 8px; border-radius: 10px; background: rgba(20, 30, 50, 0.7); font: 11px sans-serif; pointer-events: none; }
       #status p { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
@@ -16,7 +19,8 @@
       #hunt { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: 220px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -66.5px -27px / 353.6px 117.9px; clip-path: polygon(8.5% 1%, 91.8% 1%, 97% 31%, 100% 50%, 97% 69%, 92% 99%, 8.3% 99%, 3.3% 69%, 0.3% 50%, 3.3% 31%); }
       #hunt:hover, #hunt.on { filter: brightness(1.25); }
       #hunt:disabled { filter: grayscale(0.8) brightness(0.8); cursor: default; }
-      #fly { position: fixed; top: 12px; right: 12px; padding: 8px 20px; font: 16px sans-serif; cursor: pointer; }
+      #camp { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.8px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 33%, 99.3% 35%, 99.3% 65%, 100% 67%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 67%, 0.7% 65%, 0.7% 35%, 0 33%); }
+      #camp:hover { filter: brightness(1.25); }
     </style>
   </head>
   <body>

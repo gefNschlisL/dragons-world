@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { windTime } from './wind';
 
 export const LAKE = { x: 11, z: -9, radius: 4.5, depth: 0.9 };
 const SLOPE = 3; // width of the sloping shore
-const RINGS = 20; // of the bottom, from the middle to the shore
+const RINGS = 20; // from the middle to the shore
+export const WATER_LEVEL = -0.08;
 const POINTS = 96; // around the shore
 
 /** The distance from the middle to the shore in each direction: bays and headlands, not a circle. */
@@ -84,16 +86,48 @@ function createStones(): THREE.Group {
   return stones;
 }
 
+/** The surface of the water, with rings of points so that waves can move it. */
+function createSurface(): THREE.Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let ring = 0; ring <= RINGS; ring++) {
+    for (const { x, z } of outline(ring / RINGS)) positions.push(x, WATER_LEVEL, z);
+  }
+  for (let ring = 0; ring < RINGS; ring++) {
+    for (let i = 0; i < POINTS; i++) {
+      const a = ring * POINTS + i;
+      const b = ring * POINTS + ((i + 1) % POINTS);
+      indices.push(a, b + POINTS, a + POINTS, a, b, b + POINTS);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geometry.setIndex(indices);
+
+  const material = new THREE.MeshStandardMaterial({ color: '#2f8fd8', roughness: 0.12, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.time = windTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+      uniform float time;
+      // Two gentle waves that cross each other.
+      float waveHeight(vec2 p) {
+        return 0.028 * sin(p.x * 2.2 + p.y * 0.9 + time * 1.7) + 0.018 * sin(p.y * 3.4 - p.x * 1.3 + time * 2.3);
+      }`)
+      .replace('#include <beginnormal_vertex>', `
+      // The slope of the waves, a little exaggerated so that the light shows them.
+      float high = waveHeight(position.xz);
+      vec3 objectNormal = normalize(vec3((high - waveHeight(position.xz + vec2(0.1, 0.0))) * 30.0, 1.0, (high - waveHeight(position.xz + vec2(0.0, 0.1))) * 30.0));`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += high;');
+  };
+  const water = new THREE.Mesh(geometry, material);
+  water.receiveShadow = true;
+  return water;
+}
+
 export function addLake(scene: THREE.Scene): void {
   const bed = new THREE.Mesh(createBed(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   bed.receiveShadow = true;
-
-  const water = new THREE.Mesh(
-    new THREE.ShapeGeometry(new THREE.Shape(lakeOutline())),
-    new THREE.MeshStandardMaterial({ color: '#2f8fd8', roughness: 0.15, transparent: true, opacity: 0.45, depthWrite: false }),
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.06;
-  water.receiveShadow = true;
-  scene.add(bed, createStones(), water);
+  scene.add(bed, createStones(), createSurface());
 }

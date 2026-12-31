@@ -1,10 +1,12 @@
 import type * as THREE from 'three';
+import type { Blocked } from './camp/camp';
 import type { ArrowState, Dragon } from './dragon/dragon';
 
+const DETOURS = [0, 0.9, -0.9, 1.8, -1.8, 2.7]; // radians: ways around a wall
 const SPRINT = 1.4; // it runs a little faster than its usual walk, or it would hardly ever catch
 
 /** The "hunt" button: the dragon chases one animal after another by itself until it is full. */
-export function createHunt() {
+export function createHunt(blocked: Blocked) {
   const button = document.createElement('button');
   button.id = 'hunt';
   button.setAttribute('aria-label', 'לצוד');
@@ -35,7 +37,11 @@ export function createHunt() {
     const target = nearest(position);
     if (!target) return input;
     const wanted = Math.atan2(target.x - position.x, target.z - position.z);
-    const difference = Math.atan2(Math.sin(wanted - rotation.y), Math.cos(wanted - rotation.y));
+    const heading =
+      DETOURS.map((turn) => wanted + turn).find(
+        (angle) => !blocked(position.x + Math.sin(angle) * 1.3, position.z + Math.cos(angle) * 1.3, position.y),
+      ) ?? wanted;
+    const difference = Math.atan2(Math.sin(heading - rotation.y), Math.cos(heading - rotation.y));
     return {
       right: Math.max(-1, Math.min(1, -difference * 4)),
       forward: Math.abs(difference) < 1 ? SPRINT : 0,

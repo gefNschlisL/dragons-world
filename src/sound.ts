@@ -56,6 +56,29 @@ export function createSound() {
   let spitting = false;
 
   return {
+    /** A soft pop with a small bright ring, for a press of the mouse. */
+    click(): void {
+      start(); // the very first press is also what allows sound
+      if (!audio) return;
+      const now = audio.currentTime;
+      for (const [delay, from, to, loud, long] of [
+        [0, 520, 180, 0.35, 0.09],
+        [0.015, 1320, 1320, 0.12, 0.18],
+      ] as const) {
+        const volume = audio.createGain();
+        volume.gain.setValueAtTime(0.001, now + delay);
+        volume.gain.exponentialRampToValueAtTime(loud, now + delay + 0.008);
+        volume.gain.exponentialRampToValueAtTime(0.001, now + delay + long);
+        volume.connect(audio.destination);
+        const tone = audio.createOscillator();
+        tone.frequency.setValueAtTime(from, now + delay);
+        tone.frequency.exponentialRampToValueAtTime(to, now + delay + long);
+        tone.connect(volume);
+        tone.start(now + delay);
+        tone.stop(now + delay + long);
+      }
+    },
+
     /** Two quick crunches. */
     bite(): void {
       if (!audio) return;
