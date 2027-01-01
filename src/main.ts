@@ -7,6 +7,8 @@ import { createClock } from './clock';
 import { createDayNight } from './dayNight';
 import { loadDragon, type Dragon } from './dragon/dragon';
 import { createPrey } from './food/prey';
+import { createCooking } from './food/cooking';
+import { LAKE, lakeBottom } from './scenery/lake';
 import { createHunt } from './hunt';
 import { waterDragon } from './dragon/shapes';
 import { createInput } from './input';
@@ -60,7 +62,7 @@ addMountain(scene).then((mountain) => {
   updateGrass = createGrass(scene, ground, world.floor); // none grows under the mountain
   flowers = addFlowers(scene, ground);
   updateWaterfall = createWaterfall(scene, ground);
-  updatePrey = createPrey(scene, ground, camp.blocked); // only now, so that no animal lands inside the mountain
+  updatePrey = createPrey(scene, ground, camp.blocked, cooking.take); // only now, so that no animal lands inside the mountain
 });
 const camp = createCamp(scene, () => ground, () => dragons[0]?.object);
 const updateSplashes = createSplashes(scene, camp.wet);
@@ -72,7 +74,8 @@ let hungry = false; // the game starts with a full stomach
 const TIRED = 0.2; // with less energy than this it drags its feet
 let tired = false;
 let napping = false; // ran out of energy, and sleeps until it is full again
-const hunt = createHunt(camp.blocked);
+const hunt = createHunt((x, z, y) => camp.blocked(x, z, y) || camp.inFire(new THREE.Vector3(x, y, z))); // not through the fire
+const cooking = createCooking();
 const updateFlowerButton = createFlowerButton();
 const sound = createSound();
 const showGameOver = createGameOver();
@@ -103,6 +106,19 @@ for (const [shape, x] of [[waterDragon, 9]] as const) {
 
 const selection = createSelection(renderer.domElement, camera, dragons);
 const idle = { right: 0, forward: 0, rise: false };
+const inLake = (dragon: Dragon) => !dragon.isFlying() && lakeBottom(dragon.object.position.x, dragon.object.position.z) < -0.15;
+const byFire = (dragon: Dragon) => !dragon.isFlying() && camp.byFire(dragon.object.position);
+const lake = new THREE.Vector3(LAKE.x, 0, LAKE.z);
+
+/** Where a hunting dragon goes now: to an animal, to the lake, to the fire, or nowhere. */
+function huntGoal(dragon: Dragon): THREE.Vector3 | undefined {
+  if (cave.holds(dragon.object.position)) return undefined;
+  const step = cooking.step();
+  if (!step) return updatePrey?.nearest(dragon.object.position);
+  if (step === 'wash') return inLake(dragon) ? undefined : lake;
+  if (step === 'roast') return byFire(dragon) ? undefined : camp.fireSpot();
+  return undefined; // it waits for the food to cool
+}
 
 renderer.setAnimationLoop((time) => {
   if (dead) return; // the world stands still behind the end screen
@@ -115,12 +131,13 @@ renderer.setAnimationLoop((time) => {
   for (const dragon of dragons) {
     const chosen = dragon === selection();
     if (napping && dragon.isFlying()) dragon.toggleFlight(); // comes down to sleep
-    const arrows = napping ? idle : hunt(dragon, chosen ? input : idle, hungry, (from) => (cave.holds(from) ? undefined : updatePrey?.nearest(from)));
+    const arrows = napping ? idle : hunt(dragon, chosen ? input : idle, hungry, () => huntGoal(dragon));
     if (chosen && input.flip && !napping) dragon.flip();
     if (dragon.lurk(chosen && input.jump && !napping, dt)) sound.growl();
     const { x, z } = dragon.object.position;
     const fast = chosen && input.fast && !tired && !napping;
-    if (chosen || dragons.length === 1) updateFlowerButton(dragon, flowers, hungry && !napping);
+    if (chosen || dragons.length === 1) updateFlowerButton(dragon, flowers, hungry && !napping && !cooking.holding());
+    cooking.update(dragon, inLake(dragon), byFire(dragon), dt);
     if (dragon.update({ ...arrows, fast, slow: tired }, dt, ground, camp.blocked, napping || camp.inside(dragon.object.position))) {
       sound.bite();
       bites++;
@@ -141,7 +158,7 @@ renderer.setAnimationLoop((time) => {
   updateWaterfall?.(dt);
   const { isNight, secondsLeft } = updateSky(view);
   updateClock(isNight, secondsLeft);
-  updatePrey?.update(dragons, hungry, dt);
+  updatePrey?.update(dragons, hungry && !cooking.holding(), dt);
   sound.spit(input.spit && !!selection()?.mouth);
   const stats = updateStats(bites / 3, activity, burning); // a meal is three bites
   if (hungry && stats.food >= FULL) sound.fart(); // it has just eaten its fill

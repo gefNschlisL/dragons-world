@@ -14,10 +14,9 @@ const CATCH_DISTANCE = 1.1;
 const RETURN_AFTER = 20; // seconds until a new one appears
 const DRIES_IN = 3 * 60; // seconds
 
-/** Whoever hunts: it has a place in the world, and takes its catch into its mouth. */
+/** Whoever hunts: it has a place in the world. */
 export interface Hunter {
   object: THREE.Object3D;
-  chew: (food: THREE.Object3D) => void;
   isChewing: () => boolean;
 }
 
@@ -44,8 +43,8 @@ function createAnimal(): THREE.Group {
   return animal;
 }
 
-/** Animals that run away from dragons. A caught one turns into meat, which is eaten bite by bite. */
-export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked) {
+/** Animals that run away from dragons. A caught one turns into meat. */
+export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked, take: (meat: THREE.Object3D) => void) {
   function place(animal: THREE.Object3D, hunters: Hunter[]): void {
     for (let attempt = 0; attempt < 50; attempt++) {
       const x = THREE.MathUtils.randFloatSpread(AREA * 2);
@@ -126,7 +125,7 @@ export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked)
       // A dragon that is full, busy eating or flying high does not catch it.
       if (!hungry || caught || !closest || closest.isChewing() || closest.object.position.y >= 1) continue;
       if (distance(closest) >= CATCH_DISTANCE) continue;
-      closest.chew(createMeat());
+      take(createMeat());
       caught = true;
       object.visible = false;
       animal.wet = 0;

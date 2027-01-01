@@ -5,7 +5,7 @@ import type { ArrowState, Dragon } from './dragon/dragon';
 const DETOURS = [0, 0.9, -0.9, 1.8, -1.8, 2.7]; // radians: ways around a wall
 const SPRINT = 1.4; // it runs a little faster than its usual walk, or it would hardly ever catch
 
-/** The "hunt" button: the dragon chases one animal after another by itself until it is full. */
+/** The "hunt" button: the dragon catches food and prepares it by itself, again and again until it is full. */
 export function createHunt(blocked: Blocked) {
   const button = document.createElement('button');
   button.id = 'hunt';

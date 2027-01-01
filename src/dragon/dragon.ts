@@ -90,15 +90,22 @@ export async function loadDragon(shape: DragonShape) {
   let food: THREE.Object3D | undefined; // what is being chewed
   let chewing = 0; // seconds since it was taken
 
-  /** Puts a piece of food in the mouth. */
+  /** Takes something into the mouth, without eating it. */
+  function hold(piece: THREE.Object3D): void {
+    if (!mouth) return;
+    piece.position.set(0, -0.05 / unit, 0.12 / unit);
+    piece.rotation.set(0, 0, 0);
+    piece.scale.setScalar(0.8 / unit);
+    piece.visible = true;
+    mouth.add(piece);
+  }
+
+  /** Puts a piece of food in the mouth, and eats it. */
   function chew(piece: THREE.Object3D): void {
     if (!mouth) return;
     food?.removeFromParent();
     food = piece;
-    food.position.set(0, -0.05 / unit, 0.12 / unit);
-    food.rotation.set(0, 0, 0);
-    food.visible = true;
-    mouth.add(food);
+    hold(piece);
     chewing = 0;
   }
 
@@ -288,7 +295,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, moveTo, update, flip, lurk, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
+  return { object, mouth, moveTo, update, flip, lurk, hold, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;
