@@ -70,7 +70,7 @@ const updateSplashes = createSplashes(scene, camp.wet);
 const cave = createCave(scene, camera, controls, () => sound.roar());
 const updateClock = createClock();
 const updateStats = createStats();
-const updateStatusBars = createStatusBars();
+const updateStatusBars = createStatusBars('אתה');
 let hungry = false; // the game starts with a full stomach
 const TIRED = 0.2; // with less energy than this it drags its feet
 let tired = false;
@@ -138,7 +138,6 @@ renderer.setAnimationLoop((time) => {
     if (!dragon.isFlying()) sweep(dragon.object.position, dt);
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
-  online.update(dragons[0], dt);
   const view = follow(dt);
   dry();
   updateSplashes(dt, dragons[0]?.object);
@@ -157,6 +156,7 @@ renderer.setAnimationLoop((time) => {
   if (stats.energy === 0) napping = true;
   else if (stats.energy >= FULL) napping = false;
   updateStatusBars(stats, dragons[0]?.object, view);
+  online.update(dragons[0], dt, stats, view);
   if (stats.health === 0) {
     dead = true;
     sound.spit(false);

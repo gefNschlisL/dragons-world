@@ -11,10 +11,12 @@
       html, canvas, button { cursor: url(assets/cursor.png) 2 0, auto !important; }
       html.pressing, .pressing canvas, .pressing button { cursor: url(assets/cursor_press.png) 9 1, pointer !important; }
       #clock { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); direction: ltr; padding: 6px 14px; border-radius: 16px; background: rgba(20, 30, 50, 0.75); color: #fff; font: 16px sans-serif; font-variant-numeric: tabular-nums; }
-      #status { position: fixed; transform: translate(-50%, -100%); direction: ltr; padding: 4px 8px; border-radius: 10px; background: rgba(20, 30, 50, 0.7); font: 11px sans-serif; pointer-events: none; }
-      #status p { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
-      #status b { width: 70px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
-      #status i { display: block; height: 100%; }
+      .status em { display: block; text-align: center; color: #fff; font: bold 13px sans-serif; }
+      .status[hidden] { display: none; }
+      .status { position: fixed; transform: translate(-50%, -100%); direction: ltr; padding: 4px 8px; border-radius: 10px; background: rgba(20, 30, 50, 0.7); font: 11px sans-serif; pointer-events: none; }
+      .status p { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
+      .status b { width: 70px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+      .status i { display: block; height: 100%; }
       /* The end screen. The button lies exactly over the one in the picture. */
       #gameover { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #0d0f22; }
       #gameover[hidden] { display: none; }

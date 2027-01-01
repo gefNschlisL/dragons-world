@@ -1,5 +1,5 @@
 /** The "play with friends" button and its small window. */
-export function createPanel(onHost: () => void, onJoin: (code: string) => void) {
+export function createPanel(onHost: () => void, onJoin: (code: string) => void, onSample: () => boolean) {
   const button = document.createElement('button');
   button.id = 'friends';
   button.textContent = 'לשחק עם חברים';
@@ -11,6 +11,7 @@ export function createPanel(onHost: () => void, onJoin: (code: string) => void) 
   panel.innerHTML = `
     <button type="button" data-open>לפתוח משחק</button>
     <form><input inputmode="numeric" maxlength="5" placeholder="קוד של חבר" /><button>להצטרף</button></form>
+    <button type="button" data-sample>להוסיף שחקן דוגמה</button>
     <p></p>`;
   document.body.append(button, panel);
 
@@ -23,6 +24,11 @@ export function createPanel(onHost: () => void, onJoin: (code: string) => void) 
     button.blur(); // so that space flies, and does not press the button again
   });
   panel.querySelector('[data-open]')!.addEventListener('click', onHost);
+  const sample = panel.querySelector<HTMLButtonElement>('[data-sample]')!;
+  sample.addEventListener('click', () => {
+    sample.textContent = onSample() ? 'להסיר את שחקן הדוגמה' : 'להוסיף שחקן דוגמה';
+    sample.blur();
+  });
   panel.querySelector('form')!.addEventListener('submit', (event) => {
     event.preventDefault();
     code = '';
