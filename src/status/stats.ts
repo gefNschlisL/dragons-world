@@ -20,11 +20,11 @@ export type Activity = 'resting' | 'walking' | 'flying' | 'sprinting' | 'sleepin
 export function createStats() {
   const stats = { health: 1, food: 1, energy: 1 };
   const clamp = (value: number) => Math.max(0, Math.min(1, value));
-  let last = Date.now();
+  let last: number | undefined; // time stands still until the first call
 
   return (meals: number, activity: Activity, burning: boolean) => {
     const now = Date.now();
-    const seconds = (now - last) / 1000;
+    const seconds = (now - (last ?? now)) / 1000;
     last = now;
 
     stats.food = clamp(stats.food - seconds / FOOD_LASTS + meals * MEAL);

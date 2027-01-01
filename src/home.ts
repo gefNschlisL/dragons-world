@@ -1,0 +1,23 @@
+/** The home page: the picture, with a button over the one painted in it, and another below. */
+export function showHome(onCreate: () => void, onLogin: () => void): void {
+  const home = document.createElement('div');
+  home.id = 'home';
+  const picture = document.createElement('div');
+  picture.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/home.webp)`;
+  const button = (label: string, go: () => void) => {
+    const made = document.createElement('button');
+    made.setAttribute('aria-label', label);
+    made.addEventListener('click', () => {
+      home.remove();
+      go();
+    });
+    picture.appendChild(made);
+    return made;
+  };
+  button('יצירת משתמש', onCreate);
+  const login = button('התחברות', onLogin);
+  login.className = 'login';
+  login.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/login_button.webp)`;
+  home.appendChild(picture);
+  document.body.appendChild(home);
+}

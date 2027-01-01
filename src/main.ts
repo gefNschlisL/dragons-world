@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { createCamera } from './camera';
 import { createCamp } from './camp/camp';
 import { createGameOver } from './gameOver';
+import { showHome } from './home';
+import { showSignup } from './account/signup';
+import { showLogin } from './account/login';
 import { createCave } from './cave/cave';
 import { createClock } from './clock';
 import { createDayNight } from './dayNight';
@@ -109,7 +112,8 @@ const selection = createSelection(renderer.domElement, camera, dragons);
 const online = createOnline(scene, createShared({ sky: updateSky, camp, cave, flowers: () => flowers, prey: () => updatePrey }));
 const idle = { right: 0, forward: 0, rise: false };
 
-renderer.setAnimationLoop((time) => {
+// The game begins after the home page and the user.
+const play = (): void => void renderer.setAnimationLoop((time) => {
   if (dead) return; // the world stands still behind the end screen
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.1);
@@ -165,3 +169,4 @@ renderer.setAnimationLoop((time) => {
   }
   renderer.render(scene, view);
 });
+showHome(() => showSignup(play), () => showLogin(play));
