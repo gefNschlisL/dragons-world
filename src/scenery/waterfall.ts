@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutdoor } from './outdoor';
 import type { Ground } from '../mountain';
 import { WATER_LEVEL } from './lake';
 
@@ -96,7 +97,7 @@ export function createWaterfall(scene: THREE.Scene, ground: Ground) {
     FOAM,
   );
   foam.frustumCulled = false;
-  scene.add(water, foam);
+  addOutdoor(scene, water, foam);
 
   const bubble = new THREE.Object3D();
   let time = 0;

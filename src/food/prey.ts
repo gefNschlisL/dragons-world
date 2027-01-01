@@ -3,21 +3,17 @@ import type { Blocked } from '../camp/camp';
 import type { Ground } from '../mountain';
 import { isGrass } from '../scenery/scenery';
 import { addShadows } from '../world';
-import { createMeat } from './meat';
 
 const COUNT = 8;
 const AREA = 17; // animals stay between -AREA and +AREA
 const NOTICE = 5; // how close a dragon gets before they run
 const RUN = 1.35; // a little slower than a walking dragon
 const STROLL = 0.4;
-const CATCH_DISTANCE = 1.1;
-const RETURN_AFTER = 20; // seconds until a new one appears
 const DRIES_IN = 3 * 60; // seconds
 
-/** Whoever hunts: it has a place in the world. */
+/** A dragon: the animals run away from it. */
 export interface Hunter {
   object: THREE.Object3D;
-  isChewing: () => boolean;
 }
 
 /** A small round animal with long ears. Its face looks towards +z. */
@@ -43,8 +39,8 @@ function createAnimal(): THREE.Group {
   return animal;
 }
 
-/** Animals that run away from dragons. A caught one turns into meat. */
-export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked, take: (meat: THREE.Object3D) => void) {
+/** Animals that run away from dragons. */
+export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked) {
   function place(animal: THREE.Object3D, hunters: Hunter[]): void {
     for (let attempt = 0; attempt < 50; attempt++) {
       const x = THREE.MathUtils.randFloatSpread(AREA * 2);
@@ -61,17 +57,8 @@ export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked,
     addShadows(object);
     scene.add(object);
     const fur = (object.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    return { object, fur, dryColor: fur.color.clone(), wet: 0, heading: Math.random() * Math.PI * 2, hop: Math.random() * 3, back: 0 };
+    return { object, fur, dryColor: fur.color.clone(), wet: 0, heading: Math.random() * Math.PI * 2, hop: Math.random() * 3 };
   });
-
-  /** Where the closest animal is, if there is any. */
-  function nearest(from: THREE.Vector3): THREE.Vector3 | undefined {
-    let best: THREE.Vector3 | undefined;
-    for (const { object } of animals) {
-      if (object.visible && (!best || object.position.distanceTo(from) < best.distanceTo(from))) best = object.position;
-    }
-    return best;
-  }
 
   /** A drop of water is here: an animal it touches gets wet. */
   function splash(drop: THREE.Vector3): void {
@@ -81,16 +68,9 @@ export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked,
     }
   }
 
-  function update(hunters: Hunter[], hungry: boolean, dt: number): void {
-    let caught = false;
+  function update(hunters: Hunter[], dt: number): void {
     for (const animal of animals) {
       const { object } = animal;
-      if (!object.visible) {
-        if (Date.now() < animal.back) continue;
-        place(object, hunters);
-        object.visible = true;
-      }
-
       // Run from the closest dragon, otherwise stroll about.
       const distance = (h: Hunter) => Math.hypot(h.object.position.x - object.position.x, h.object.position.z - object.position.z);
       const closest = hunters.reduce<Hunter | undefined>((best, h) => (!best || distance(h) < distance(best) ? h : best), undefined);
@@ -121,17 +101,8 @@ export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked,
       animal.fur.color.copy(animal.dryColor).multiplyScalar(1 - 0.5 * Math.sqrt(animal.wet));
       object.rotation.z = animal.hop % 14 < 5 ? Math.sin(animal.hop * 9) * 0.3 * Math.sqrt(animal.wet) : 0;
       object.position.y = Math.abs(Math.sin(animal.hop)) * (scared ? 0.25 : 0.08);
-
-      // A dragon that is full, busy eating or flying high does not catch it.
-      if (!hungry || caught || !closest || closest.isChewing() || closest.object.position.y >= 1) continue;
-      if (distance(closest) >= CATCH_DISTANCE) continue;
-      take(createMeat());
-      caught = true;
-      object.visible = false;
-      animal.wet = 0;
-      animal.back = Date.now() + RETURN_AFTER * 1000;
     }
   }
 
-  return { update, nearest, splash };
+  return { update, splash };
 }

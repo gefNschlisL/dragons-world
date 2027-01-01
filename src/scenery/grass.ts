@@ -3,6 +3,7 @@ import type { Ground } from '../mountain';
 import { isGrass } from './scenery';
 import { wettable } from './wetness';
 import { createSwayingMaterial } from './wind';
+import { addInZones } from './zones';
 
 const SPACING = 0.24; // distance between tufts
 const BLADES = 4; // in each tuft
@@ -51,11 +52,7 @@ export function createGrass(scene: THREE.Scene, ground: Ground, floor: THREE.Mes
   }
 
   const material = wettable(createSwayingMaterial(HEIGHT));
-  const grass = new THREE.InstancedMesh(createTuft(), material, places.length);
-  places.forEach((place, i) => grass.setMatrixAt(i, place));
-  grass.receiveShadow = true;
-  grass.frustumCulled = false;
-  scene.add(grass);
+  addInZones(scene, createTuft(), material, places);
 
   return (): void => {
     material.color.copy(floor.color); // darkens at night together with the floor

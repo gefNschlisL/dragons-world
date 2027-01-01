@@ -295,7 +295,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, moveTo, update, flip, lurk, hold, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
+  return { object, mouth, moveTo, update, flip, lurk, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;

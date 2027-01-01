@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutdoor } from './outdoor';
 import { windTime } from './wind';
 
 export const LAKE = { x: 11, z: -9, radius: 4.5, depth: 0.9 };
@@ -129,5 +130,5 @@ function createSurface(): THREE.Mesh {
 export function addLake(scene: THREE.Scene): void {
   const bed = new THREE.Mesh(createBed(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   bed.receiveShadow = true;
-  scene.add(bed, createStones(), createSurface());
+  addOutdoor(scene, bed, createStones(), createSurface());
 }

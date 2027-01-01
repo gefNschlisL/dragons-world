@@ -133,19 +133,6 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
     return burning && y < 1.2 && Math.hypot(at.x - FIRE.x, at.z - FIRE.z) < 0.9;
   };
 
-  /** Close enough to the fire to roast on it. */
-  const byFire = ({ x, y, z }: THREE.Vector3): boolean => {
-    const at = fromTent(x, z);
-    return burning && y < 1.2 && Math.hypot(at.x - FIRE.x, at.z - FIRE.z) < 2.2;
-  };
-
-  /** Where to stand to roast. Without a burning fire, a new camp is built first. */
-  function fireSpot(): THREE.Vector3 | undefined {
-    if (!burning) build();
-    if (!burning) return undefined; // no room for a camp here
-    return camp.localToWorld(new THREE.Vector3(FIRE.x, 0, FIRE.z + 1.6).divideScalar(camp.scale.x));
-  }
-
   /** Water has landed here: on the fire, it puts it out. */
   function wet(x: number, z: number): void {
     const at = fromTent(x, z);
@@ -164,5 +151,5 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
     light.intensity = burning ? 8 + Math.sin(time * 13) * 1.2 : 0;
   }
 
-  return { update, wet, blocked, inside, inFire, byFire, fireSpot };
+  return { update, wet, blocked, inside, inFire };
 }

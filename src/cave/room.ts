@@ -34,7 +34,7 @@ function createWalls(): THREE.Mesh {
 }
 
 /** The inside of the cave, around (0, 0, 0). The way out is on the +z side. */
-export function createRoom() {
+export function createRoom(onRoar: () => void) {
   const room = new THREE.Group();
   const solids: Solid[] = [];
   room.add(createWalls());
@@ -81,9 +81,17 @@ export function createRoom() {
   exit.rotation.y = Math.PI;
   room.add(exit);
 
-  const { monster, size, watch, hit } = createMonster();
+  const { monster, size, watch, hit } = createMonster(onRoar);
   monster.position.set(0, 0, -3.5); // opposite the way in
-  solids.push({ x: 0, z: -3.5, radius: size, height: 3 });
+  const where = { x: 0, z: -3.5, radius: size, height: 3 };
+  solids.push(where);
   room.add(monster);
-  return { room, solids, watch, hit };
+  /** The monster walks, so its place among the solid things goes with it. */
+  const follow = (x: number, z: number, height: number): boolean => {
+    const attacking = watch(x, z, height);
+    where.x = monster.position.x;
+    where.z = monster.position.z;
+    return attacking;
+  };
+  return { room, solids, watch: follow, hit };
 }

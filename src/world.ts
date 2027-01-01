@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutdoor } from './scenery/outdoor';
 import { lakeOutline } from './scenery/lake';
 import { wettable } from './scenery/wetness';
 
@@ -15,7 +16,7 @@ export function createWorld() {
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor);
+  addOutdoor(scene, floor);
 
   const sunLight = new THREE.DirectionalLight('#ffffff', 2.8);
   sunLight.position.set(-18, 26, 10); // from the left, so shadows fall to the right

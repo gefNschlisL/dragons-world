@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutdoor } from './outdoor';
 import { addShadows } from '../world';
 import { wettable } from './wetness';
 
@@ -34,6 +35,6 @@ export function addRocks(scene: THREE.Scene): void {
     rock.scale.set(radius, height, radius);
     rock.position.set(x, 0, z);
     addShadows(rock);
-    scene.add(rock);
+    addOutdoor(scene, rock);
   }
 }

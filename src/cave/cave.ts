@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { showOutdoor } from '../scenery/outdoor';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import type { Dragon } from '../dragon/dragon';
 import { createArch } from './arch';
@@ -12,14 +13,14 @@ const FARTHEST = 13; // the camera inside, from what it looks at
 const LOOK = 6; // how far from the middle it can look
 
 /** A cave behind a doorway in the mountain: walking into the doorway takes the dragon there and back. */
-export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: MapControls) {
+export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: MapControls, onRoar: () => void) {
   const out = new THREE.Vector3(Math.sin(DOOR.heading), 0, Math.cos(DOOR.heading));
   const door = createArch('#0a0708');
   door.position.set(DOOR.x, 0, DOOR.z);
   door.rotation.y = DOOR.heading;
   scene.add(door);
 
-  const { room, solids, watch, hit } = createRoom();
+  const { room, solids, watch, hit } = createRoom(onRoar);
   room.position.copy(ROOM);
   room.visible = false;
   scene.add(room);
@@ -98,6 +99,7 @@ export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: M
   function pass(dragon: Dragon, enter: boolean): void {
     inside = enter;
     room.visible = enter;
+    showOutdoor(!enter);
     controls.maxDistance = enter ? FARTHEST : outside;
     lights.forEach((light) => (light.intensity = enter ? 25 : 0));
     if (enter) {
@@ -120,7 +122,7 @@ export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: M
     if (inside) {
       keepOut(dragon.object.position);
       keepNear();
-      const attacking = watch(dragon.object.position.x - ROOM.x, dragon.object.position.z - ROOM.z);
+      const attacking = watch(dragon.object.position.x - ROOM.x, dragon.object.position.z - ROOM.z, dragon.object.position.y);
       hurt = attacking && dragon.object.position.y < 3;
     }
     // On foot at one of the doorways, it goes through.

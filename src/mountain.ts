@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutdoor } from './scenery/outdoor';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wettable } from './scenery/wetness';
 import { addShadows } from './world';
@@ -76,6 +77,6 @@ export async function addMountain(scene: THREE.Scene): Promise<Ground> {
     if (child instanceof THREE.Mesh) wettable(child.material as THREE.Material);
   });
   addShadows(model);
-  scene.add(model);
+  addOutdoor(scene, model);
   return heightMap(model);
 }

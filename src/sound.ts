@@ -79,6 +79,55 @@ export function createSound() {
       }
     },
 
+    /** The monster's roar: a deep, rough voice that rises and falls. */
+    roar(): void {
+      if (!audio) return;
+      const now = audio.currentTime;
+      const volume = audio.createGain();
+      volume.gain.setValueAtTime(0.001, now);
+      volume.gain.exponentialRampToValueAtTime(0.7, now + 0.25);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      volume.connect(audio.destination);
+      const throat = audio.createBiquadFilter();
+      throat.type = 'lowpass';
+      throat.frequency.setValueAtTime(300, now);
+      throat.frequency.linearRampToValueAtTime(900, now + 0.4);
+      throat.frequency.linearRampToValueAtTime(250, now + 1.4);
+      throat.connect(volume);
+      for (const pitch of [62, 93]) {
+        const voice = audio.createOscillator();
+        voice.type = 'sawtooth';
+        voice.frequency.setValueAtTime(pitch, now);
+        voice.frequency.linearRampToValueAtTime(pitch * 1.5, now + 0.35);
+        voice.frequency.linearRampToValueAtTime(pitch * 0.7, now + 1.4);
+        voice.connect(throat);
+        voice.start(now);
+        voice.stop(now + 1.4);
+      }
+    },
+
+    /** Four sad notes going down: the game is lost. */
+    lose(): void {
+      if (!audio) return;
+      const now = audio.currentTime;
+      [392, 330, 262, 196].forEach((pitch, i) => {
+        const start = now + i * 0.32;
+        const long = i === 3 ? 1.2 : 0.3; // the last one lingers
+        const volume = audio!.createGain();
+        volume.gain.setValueAtTime(0.001, start);
+        volume.gain.exponentialRampToValueAtTime(0.35, start + 0.03);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + long);
+        volume.connect(audio!.destination);
+        const tone = audio!.createOscillator();
+        tone.type = 'triangle';
+        tone.frequency.setValueAtTime(pitch, start);
+        tone.frequency.linearRampToValueAtTime(pitch * 0.94, start + long);
+        tone.connect(volume);
+        tone.start(start);
+        tone.stop(start + long);
+      });
+    },
+
     /** A long, bubbly, falling buzz. */
     fart(): void {
       if (!audio) return;

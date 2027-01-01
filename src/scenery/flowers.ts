@@ -3,6 +3,7 @@ import type { Ground } from '../mountain';
 import { isGrass } from './scenery';
 import { wettable } from './wetness';
 import { createSwayingMaterial } from './wind';
+import { addInZones } from './zones';
 
 const HEIGHT = 0.55;
 const PATCHES = 90; // small groups of flowers
@@ -55,14 +56,7 @@ export function addFlowers(scene: THREE.Scene, ground: Ground) {
   }
 
   const material = wettable(createSwayingMaterial(HEIGHT));
-  const meshes = PETALS.map((color, kind) => {
-    const flowers = new THREE.InstancedMesh(createFlower(new THREE.Color(color)), material, places[kind]!.length);
-    places[kind]!.forEach((place, i) => flowers.setMatrixAt(i, place));
-    flowers.receiveShadow = true;
-    flowers.frustumCulled = false;
-    scene.add(flowers);
-    return flowers;
-  });
+  const spots = PETALS.map((color, kind) => addInZones(scene, createFlower(new THREE.Color(color)), material, places[kind]!));
 
   const eaten = new Set<THREE.Matrix4>();
   const gone = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -87,9 +81,9 @@ export function addFlowers(scene: THREE.Scene, ground: Ground) {
     pick(from: THREE.Vector3, reach: number): THREE.Object3D | undefined {
       const found = find(from, reach);
       if (!found) return undefined;
-      const mesh = meshes[found.kind]!;
+      const { mesh, index } = spots[found.kind]![found.i]!;
       eaten.add(places[found.kind]![found.i]!);
-      mesh.setMatrixAt(found.i, gone);
+      mesh.setMatrixAt(index, gone);
       mesh.instanceMatrix.needsUpdate = true;
       // Held by the stem, just under the petals.
       const geometry = mesh.geometry.clone().translate(0, -HEIGHT * 0.7, 0);
