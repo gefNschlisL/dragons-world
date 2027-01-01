@@ -10,6 +10,8 @@ import { createPrey } from './food/prey';
 import { waterDragon } from './dragon/shapes';
 import { createInput } from './input';
 import { createPointer } from './pointer';
+import { shine } from './dragon/shine';
+import { createOnline } from './online/online';
 import { createFlipButton } from './flipButton';
 import { addMountain, type Ground } from './mountain';
 import { addFlowers, type Flowers } from './scenery/flowers';
@@ -97,11 +99,13 @@ for (const [shape, x] of [[waterDragon, 9]] as const) {
     dragon.object.position.set(x, 0, 8); // in front of the mountain
     dragons.push(dragon);
     addShadows(dragon.object);
+    shine(dragon.object);
     scene.add(dragon.object);
   });
 }
 
 const selection = createSelection(renderer.domElement, camera, dragons);
+const updateOnline = createOnline(scene);
 const idle = { right: 0, forward: 0, rise: false };
 
 renderer.setAnimationLoop((time) => {
@@ -133,6 +137,7 @@ renderer.setAnimationLoop((time) => {
     if (!dragon.isFlying()) sweep(dragon.object.position, dt);
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
+  updateOnline(dragons[0], dt);
   const view = follow(dt);
   dry();
   updateSplashes(dt, dragons[0]?.object);

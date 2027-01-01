@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wettable } from '../scenery/wetness';
 import { createHealthBar } from './healthBar';
+import { addShadows } from '../world';
 import { createMoves } from './monsterMoves';
-import { cutArms } from './monsterArms';
+import { markArms } from './monsterArms';
 
 const DROP_HURTS = 1 / 5000; // part of its health that one drop of water takes: about 8 seconds of spitting empty it
 const SIZE = 1.3; // radius of the circle it takes up, seen from above
@@ -23,7 +24,6 @@ export function createMonster(onRoar: () => void) {
   const health = createHealthBar();
   health.bar.position.y = 3.9; // above the horns
   monster.add(body, health.bar);
-  let arms: ReturnType<typeof cutArms> | undefined; // once the model has loaded
 
   new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/monster.glb`).then(({ scene: model }) => {
     const size = new THREE.Box3().setFromObject(model, true).getSize(new THREE.Vector3());
@@ -36,14 +36,17 @@ export function createMonster(onRoar: () => void) {
       if (!(child instanceof THREE.Mesh)) return;
       const material = child.material as THREE.MeshStandardMaterial;
       material.metalness = 0;
-      material.side = THREE.DoubleSide; // so that nothing shows through where the arms were cut
-      const armMaterial = material.clone();
+      material.bumpMap = material.map;
+      material.bumpScale = 4;
       apply(material);
-      apply(armMaterial, true);
       wettable(material);
-      wettable(armMaterial);
       // The shader finds the limbs by place, so the points are written as they stand.
-      arms = cutArms(body, (child.geometry as THREE.BufferGeometry).applyMatrix4(child.matrixWorld), material, armMaterial);
+      const geometry = (child.geometry as THREE.BufferGeometry).applyMatrix4(child.matrixWorld);
+      markArms(geometry);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      addShadows(mesh);
+      body.add(mesh);
     });
   });
 
@@ -85,15 +88,7 @@ export function createMonster(onRoar: () => void) {
     last = now;
     const time = now / 1000;
     const ease = (from: number, to: number, speed = 6) => THREE.MathUtils.damp(from, to, speed, dt);
-    const { leftLeg, rightLeg, jaw, glow } = uniforms;
-    /** Turns an arm towards an angle (negative is forward and up), `out` away from the body. */
-    const turn = (side: -1 | 1, angle: number, out: number, speed: number) => {
-      const joint = side < 0 ? arms?.right : arms?.left;
-      if (!joint) return;
-      joint.rotation.x = ease(joint.rotation.x, angle, speed);
-      joint.rotation.z = ease(joint.rotation.z, side * out, speed);
-      joint.position.x = ease(joint.position.x, side * (0.85 + out * 0.4), speed);
-    };
+    const { leftArm, rightArm, leftLeg, rightLeg, jaw, glow } = uniforms;
     if (left !== shown) health.set((shown = left));
 
     if (left === 0) {
@@ -102,9 +97,7 @@ export function createMonster(onRoar: () => void) {
       body.scale.set(1 + breath * 0.03, 0.88 + breath * 0.045, 1);
       body.rotation.x = ease(body.rotation.x, 0.28, 2);
       body.rotation.z = ease(body.rotation.z, 0.12, 2);
-      turn(-1, 0, 0, 2);
-      turn(1, 0, 0, 2);
-      for (const limb of [leftLeg, rightLeg, jaw]) limb.value = ease(limb.value, 0, 2);
+      for (const limb of [leftArm, rightArm, leftLeg, rightLeg, jaw]) limb.value = ease(limb.value, 0, 2);
       glow.value = ease(glow.value, 0.05, 2);
       return false;
     }
@@ -134,9 +127,8 @@ export function createMonster(onRoar: () => void) {
     const swipe = 0.9 - up * 0.45;
     const blow = (phase: number) => (reach + Math.sin(time * 5 + phase) * swipe) * fury;
     const sway = Math.sin(time * 1.6) * 0.08;
-    const out = (roaring ? 0.7 : 0.3) * fury; // the arms come away from its sides
-    turn(1, roaring ? -0.5 - up * 2 : blow(0) + sway, out, 14);
-    turn(-1, roaring ? -0.5 - up * 2 : blow(Math.PI) - sway, out, 14);
+    leftArm.value = ease(leftArm.value, roaring ? -0.5 - up * 2 : blow(0) + sway, 14);
+    rightArm.value = ease(rightArm.value, roaring ? -0.5 - up * 2 : blow(Math.PI) - sway, 14);
 
     body.rotation.x = ease(body.rotation.x, 0);
     body.rotation.z = ease(body.rotation.z, 0);

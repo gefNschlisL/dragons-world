@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { addOutdoor } from './scenery/outdoor';
 import { lakeOutline } from './scenery/lake';
 import { wettable } from './scenery/wetness';
+import { surface } from './scenery/textures';
 
 export function createWorld() {
   const scene = new THREE.Scene();
@@ -12,7 +13,7 @@ export function createWorld() {
   shape.holes.push(new THREE.Path(lakeOutline()));
   const floor = new THREE.Mesh(
     new THREE.ShapeGeometry(shape, 64),
-    wettable(new THREE.MeshLambertMaterial({ color: '#5a9e5a' })),
+    wettable(surface(new THREE.MeshLambertMaterial({ color: '#5a9e5a' }), 'ground', 1 / 7)), // the floor is mapped in world units
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -25,7 +26,8 @@ export function createWorld() {
   Object.assign(sunLight.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 90 });
   sunLight.shadow.bias = -0.0003;
   sunLight.shadow.normalBias = 0.04;
-  const ambient = new THREE.AmbientLight('#ffffff', 0.9);
+  // Light from all around: bluish from the sky above, warm from the earth below.
+  const ambient = new THREE.HemisphereLight('#e4f1ff', '#8f7d60', 1.2);
   scene.add(sunLight, ambient);
 
   return { scene, floor: floor.material, sunLight, ambient };

@@ -52,7 +52,15 @@ export function createGrass(scene: THREE.Scene, ground: Ground, floor: THREE.Mes
   }
 
   const material = wettable(createSwayingMaterial(HEIGHT));
-  addInZones(scene, createTuft(), material, places);
+  // Broad patches of fresher and drier grass, and a little difference between tufts.
+  const shade = new THREE.Color();
+  addInZones(scene, createTuft(), material, places).forEach(({ mesh, index }, i) => {
+    const x = places[i]!.elements[12]!;
+    const z = places[i]!.elements[14]!;
+    const dry = THREE.MathUtils.smoothstep(Math.sin(x * 0.37 + Math.sin(z * 0.23) * 2) * Math.sin(z * 0.31 - x * 0.11), 0.1, 0.8);
+    const own = 0.85 + Math.random() * 0.3;
+    mesh.setColorAt(index, shade.setRGB(own * (1 + dry * 0.5), own * (1 + dry * 0.08), own * (1 - dry * 0.3)));
+  });
 
   return (): void => {
     material.color.copy(floor.color); // darkens at night together with the floor

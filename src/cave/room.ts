@@ -3,6 +3,7 @@ import { wettable } from '../scenery/wetness';
 import { createArch } from './arch';
 import { createCrystals } from './crystals';
 import { createMonster } from './monster';
+import { surface } from '../scenery/textures';
 
 export const RADIUS = 9;
 
@@ -29,7 +30,7 @@ function createWalls(): THREE.Mesh {
     position.setXYZ(i, point.x * rough, point.y * rough * 0.75, point.z * rough);
   }
   geometry.computeVertexNormals();
-  const material = wettable(new THREE.MeshStandardMaterial({ color: '#4d423b', roughness: 1, flatShading: true, side: THREE.BackSide }));
+  const material = wettable(surface(new THREE.MeshStandardMaterial({ color: '#6a5a50', roughness: 1, flatShading: true, side: THREE.BackSide }), 'rock', 8, 3, 6));
   return new THREE.Mesh(geometry, material);
 }
 
@@ -44,13 +45,13 @@ export function createRoom(onRoar: () => void) {
 
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(RADIUS + 1.5, 40),
-    wettable(new THREE.MeshStandardMaterial({ color: '#5a4c40', roughness: 1 })),
+    wettable(surface(new THREE.MeshStandardMaterial({ color: '#766452', roughness: 1 }), 'ground', 4)),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   room.add(floor);
 
-  const stone = wettable(new THREE.MeshStandardMaterial({ color: '#6a5d52', roughness: 1, flatShading: true }));
+  const stone = wettable(surface(new THREE.MeshStandardMaterial({ color: '#87776a', roughness: 1, flatShading: true }), 'rock', 2, 2));
   for (let i = 0; i < 22; i++) {
     const angle = (i / 22) * Math.PI * 2;
     if (Math.cos(angle) > 0.75) continue; // leaves the way out free

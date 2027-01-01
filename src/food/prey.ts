@@ -3,6 +3,7 @@ import type { Blocked } from '../camp/camp';
 import type { Ground } from '../mountain';
 import { isGrass } from '../scenery/scenery';
 import { addShadows } from '../world';
+import { surface } from '../scenery/textures';
 
 const COUNT = 8;
 const AREA = 17; // animals stay between -AREA and +AREA
@@ -18,12 +19,12 @@ export interface Hunter {
 
 /** A small round animal with long ears. Its face looks towards +z. */
 function createAnimal(): THREE.Group {
-  const fur = new THREE.MeshStandardMaterial({ color: '#f1e3d3', roughness: 0.9 });
+  const fur = surface(new THREE.MeshStandardMaterial({ color: '#f7eadb', roughness: 1 }), 'fur', 3, 2, 2);
   const pink = new THREE.MeshStandardMaterial({ color: '#f2a0a8', roughness: 0.8 });
   const dark = new THREE.MeshStandardMaterial({ color: '#2b2020', roughness: 0.4 });
   const animal = new THREE.Group();
   const ball = (radius: number, material: THREE.Material, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), material);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 18), material);
     mesh.position.set(x, y, z);
     animal.add(mesh);
     return mesh;
@@ -35,6 +36,21 @@ function createAnimal(): THREE.Group {
   for (const side of [-1, 1]) {
     ball(0.035, dark, side * 0.09, 0.64, 0.42);
     ball(0.07, fur, side * 0.11, 0.86, 0.2).scale.set(1, 2.8, 0.7);
+  }
+  const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const whisker = new THREE.MeshBasicMaterial({ color: '#8a7a6c' });
+  for (const side of [-1, 1]) {
+    ball(0.012, white, side * 0.1, 0.655, 0.45); // the glint in the eye
+    ball(0.045, pink, side * 0.11, 0.87, 0.245).scale.set(0.8, 3, 0.25); // inside the ear
+    ball(0.075, fur, side * 0.07, 0.54, 0.4); // cheek
+    ball(0.15, fur, side * 0.23, 0.13, -0.08).scale.set(0.8, 0.9, 1.5); // hind leg
+    ball(0.07, fur, side * 0.12, 0.07, 0.26).scale.set(1, 0.8, 1.4); // front paw
+    for (const lift of [-0.2, 0.1]) {
+      const hair = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.2, 4), whisker);
+      hair.position.set(side * 0.18, 0.54 + lift * 0.1, 0.43);
+      hair.rotation.z = Math.PI / 2 + side * lift;
+      animal.add(hair);
+    }
   }
   return animal;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../scenery/textures';
 
 const HALF = 1.5; // half the width
 const HEIGHT = 2.1;
@@ -54,7 +55,7 @@ function stick(from: THREE.Vector3, to: THREE.Vector3, thickness: number, materi
 export function createTent(): THREE.Group {
   const cloth = new THREE.MeshStandardMaterial({ map: createCloth(), roughness: 0.9, side: THREE.DoubleSide });
   const lining = new THREE.MeshStandardMaterial({ color: '#4a2f1c', roughness: 1, side: THREE.DoubleSide });
-  const wood = new THREE.MeshStandardMaterial({ color: '#7a4f2c', roughness: 0.9 });
+  const wood = surface(new THREE.MeshStandardMaterial({ color: '#8d5c34', roughness: 0.9 }), 'wood', 1, 1, 1);
   const rope = new THREE.MeshStandardMaterial({ color: '#efe3c2', roughness: 1 });
   const rug = new THREE.MeshStandardMaterial({ color: '#9b3d35', roughness: 1 });
   const tent = new THREE.Group();

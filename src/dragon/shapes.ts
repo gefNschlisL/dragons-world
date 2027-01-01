@@ -45,6 +45,8 @@ export interface DragonShape {
     front: number; // the eyes are in front of this z
     color: string;
   };
+  /** Points of the model that are not part of the body, and are not drawn. */
+  leftover?: (x: number, y: number, z: number) => boolean;
   wings?: {
     root: { x: number; y: number; z: number }; // where a wing joins the body (x = from the middle)
     area: (side: number, y: number, z: number) => number; // side = x measured towards this wing
@@ -101,6 +103,8 @@ export const waterDragon: DragonShape = {
     front: 0.22,
     color: 'rgb(62, 176, 222)',
   },
+  // The file has a third, small wing beside the front leg, which is not part of the dragon.
+  leftover: (x, y, z) => y > -0.31 && y < 0.01 && z > 0.06 && x > (z > 0.16 ? 0.18 : 0.215),
   wings: {
     root: { x: 0.17, y: -0.03, z: -0.03 },
     area: (side, y, z) =>

@@ -135,7 +135,7 @@ export function createDayNight(world: World) {
     world.floor.color.lerpColors(...floor, night);
     world.sunLight.color.lerpColors(...light, night);
     world.sunLight.intensity = THREE.MathUtils.lerp(2.8, 1.5, night);
-    world.ambient.intensity = THREE.MathUtils.lerp(0.9, 0.7, night);
+    world.ambient.intensity = THREE.MathUtils.lerp(1.2, 0.9, night);
 
     sun.material.opacity = 1 - night;
     moons.place(camera, night, updateNightSky(camera, night));

@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { addShadows } from '../world';
 
-// The shoulder joint of monster.glb, standing 3.3 high: this far to each side.
-const SHOULDER = { x: 0.85, y: 2.1, z: 0.1 };
+const BEND = 0.45; // how far from where it joins the body an arm moves entirely
 
 /** Is this point of the model part of an arm? -1 or 1 says of which side, 0 says no. */
 function armSide(x: number, y: number, z: number): number {
@@ -43,10 +41,11 @@ function returnCrumbs(position: THREE.BufferAttribute | THREE.InterleavedBufferA
 }
 
 /**
- * Cuts the arms off the one-piece model, so that each swings from its shoulder as a whole.
- * Adds the body and both arms to `body`, and returns the two joints to turn.
+ * Writes on every point of the model how much it moves with an arm: 0 for the body, towards
+ * 1 (left) or -1 (right) along an arm. It grows from 0 where the arm joins the body, so the
+ * skin bends there and never comes apart.
  */
-export function cutArms(body: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, armMaterial: THREE.Material) {
+export function markArms(geometry: THREE.BufferGeometry): void {
   const position = geometry.getAttribute('position');
   const index = geometry.getIndex()!.array;
   const parts: number[][] = [[], [], []]; // right arm (-x), body, left arm (+x)
@@ -57,28 +56,18 @@ export function cutArms(body: THREE.Group, geometry: THREE.BufferGeometry, mater
   }
   returnCrumbs(position, parts);
 
-  const piece = (triangles: number[], look: THREE.Material) => {
-    const part = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
-    part.setIndex(triangles);
-    const mesh = new THREE.Mesh(part, look);
-    mesh.frustumCulled = false;
-    return mesh;
-  };
-  body.add(piece(parts[1]!, material));
-
-  // A round rock in each shoulder fills the place of the cut.
-  const stone = new THREE.MeshStandardMaterial({ color: '#332e31', roughness: 0.9, flatShading: true });
-  const rock = new THREE.IcosahedronGeometry(0.3, 1);
-  const [right, left] = [-1, 1].map((side) => {
-    const joint = new THREE.Group();
-    joint.position.set(side * SHOULDER.x, SHOULDER.y, SHOULDER.z);
-    const arm = piece(parts[side + 1]!, armMaterial);
-    arm.position.copy(joint.position).negate();
-    joint.add(arm, new THREE.Mesh(rock, stone));
-    body.add(joint);
-    return joint;
-  });
-  addShadows(body);
-  return { left: left!, right: right! };
+  const point = (i: number) => new THREE.Vector3().fromBufferAttribute(position, i);
+  const key = (i: number) => point(i).toArray().map((v) => v.toFixed(3)).join();
+  const onBody = new Set(parts[1]!.map(key));
+  const share = new Float32Array(position.count);
+  for (const side of [-1, 1]) {
+    const arm = [...new Set(parts[side + 1]!)];
+    const joins = arm.filter((i) => onBody.has(key(i))).map(point);
+    for (const i of arm) {
+      const at = point(i);
+      const far = joins.reduce((least, join) => Math.min(least, at.distanceTo(join)), Infinity);
+      share[i] = side * THREE.MathUtils.smoothstep(far, 0, BEND);
+    }
+  }
+  geometry.setAttribute('arm', new THREE.BufferAttribute(share, 1));
 }

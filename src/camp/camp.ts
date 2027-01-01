@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { surface } from '../scenery/textures';
+import { createSparks } from '../scenery/sparks';
 import type { Ground } from '../mountain';
 import { isGrass } from '../scenery/scenery';
 import { addShadows } from '../world';
@@ -14,8 +16,8 @@ export type Blocked = (x: number, z: number, y: number) => boolean;
 
 /** Logs, stones, flames and their light. */
 function createFire() {
-  const wood = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 1 });
-  const rock = new THREE.MeshStandardMaterial({ color: '#7d8188', roughness: 0.9, flatShading: true });
+  const wood = surface(new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 1, emissive: '#3a1200' }), 'wood', 2, 1);
+  const rock = surface(new THREE.MeshStandardMaterial({ color: '#9a9da3', roughness: 0.9, flatShading: true }), 'rock', 1);
   const fire = new THREE.Group();
   for (let i = 0; i < 3; i++) {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 8), wood);
@@ -34,6 +36,7 @@ function createFire() {
   const flames = [
     ['#ff6a00', 0.3, 0.9],
     ['#ffd23f', 0.17, 0.6],
+    ['#fff3b0', 0.08, 0.34],
   ].map(([color, radius, height]) => {
     const geometry = new THREE.ConeGeometry(radius as number, height as number, 8).translate(0, (height as number) / 2, 0);
     const flame = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: color as string, transparent: true, opacity: 0.85, depthWrite: false }));
@@ -44,7 +47,9 @@ function createFire() {
   const light = new THREE.PointLight('#ff9a3c', 8, 12);
   light.position.y = 1;
   fire.add(light);
-  return { fire, flames, light };
+  const sparks = createSparks(70, 0.25, 2.4, 0.09);
+  fire.add(sparks.points);
+  return { fire, flames, light, sparks };
 }
 
 /** The "build a camp" button: a tent and a campfire go up near the dragon. */
@@ -58,7 +63,7 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
   const tent = createTent();
   tent.scale.setScalar(SIZE);
   addShadows(tent);
-  const { fire, flames, light } = createFire();
+  const { fire, flames, light, sparks } = createFire();
   const camp = new THREE.Group();
   camp.add(tent, fire);
   fire.position.set(FIRE.x, 0, FIRE.z);
@@ -148,6 +153,8 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
       flame.scale.set(1, 1 + Math.sin(time * 11 + i * 2) * 0.15 + Math.sin(time * 23 + i) * 0.1, 1);
       flame.rotation.y = time * (i ? -3 : 2);
     });
+    sparks.points.visible = burning;
+    sparks.update(time);
     light.intensity = burning ? 8 + Math.sin(time * 13) * 1.2 : 0;
   }
 

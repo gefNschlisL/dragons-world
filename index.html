@@ -22,12 +22,22 @@
       #gameover button { position: absolute; left: 33.6%; top: 73.7%; width: 32.8%; height: 15.2%; padding: 0; border: 0; border-radius: 12px; background: transparent; }
       #gameover button:hover { background: rgba(255, 240, 180, 0.15); }
       /* The pictures have a white margin: show only the button itself. */
-      #camp { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.8px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 33%, 99.3% 35%, 99.3% 65%, 100% 67%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 67%, 0.7% 65%, 0.7% 35%, 0 33%); }
+      #camp { position: fixed; bottom: 16px; right: 16px; width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.8px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 33%, 99.3% 35%, 99.3% 65%, 100% 67%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 67%, 0.7% 65%, 0.7% 35%, 0 33%); }
       #camp:hover { filter: brightness(1.25); }
-      #flower { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.6px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 37%, 99.4% 39%, 99.4% 61%, 100% 63%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 63%, 0.6% 61%, 0.6% 39%, 0 37%); }
-      #flip { position: fixed; bottom: 160px; left: 50%; transform: translateX(-50%); width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.6px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 37%, 99.4% 39%, 99.4% 61%, 100% 63%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 63%, 0.6% 61%, 0.6% 39%, 0 37%); }
+      #flower { position: fixed; bottom: 88px; right: 16px; width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.6px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 37%, 99.4% 39%, 99.4% 61%, 100% 63%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 63%, 0.6% 61%, 0.6% 39%, 0 37%); }
+      #flip { position: fixed; bottom: 160px; right: 16px; width: 292px; height: 64px; padding: 0; border: 0; cursor: pointer; background: no-repeat -30.7px -26.6px / 353.4px 117.8px; clip-path: polygon(0 4%, 2% 0, 10% 0, 10.5% 3%, 89.5% 3%, 90% 0, 98% 0, 100% 4%, 100% 37%, 99.4% 39%, 99.4% 61%, 100% 63%, 100% 96%, 98% 100%, 90% 100%, 89.5% 97%, 10.5% 97%, 10% 100%, 2% 100%, 0 96%, 0 63%, 0.6% 61%, 0.6% 39%, 0 37%); }
+      #flip-tip { position: fixed; right: 16px; bottom: 232px; width: 292px; box-sizing: border-box; padding: 8px; border-radius: 12px; background: rgba(20, 30, 50, 0.85); color: #fff; font: 16px sans-serif; text-align: center; pointer-events: none; }
+      #flip-tip[hidden] { display: none; }
       #flip:hover { filter: brightness(1.25); }
       #flip:disabled { filter: grayscale(0.8) brightness(0.8); cursor: default; }
+      #friends, #friends-panel button, #friends-panel input { font: 16px sans-serif; padding: 8px 14px; border: 0; border-radius: 12px; }
+      #friends, #friends-panel button { background: #2f4f7f; color: #fff; }
+      #friends { position: fixed; top: 12px; right: 16px; }
+      #friends-panel { position: fixed; top: 56px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(20, 30, 50, 0.85); color: #fff; font: 16px sans-serif; text-align: center; }
+      #friends-panel[hidden] { display: none; }
+      #friends-panel form { display: flex; gap: 8px; }
+      #friends-panel input { flex: 1; min-width: 0; }
+      #friends-panel p { margin: 0; min-height: 1em; }
       #flower:hover { filter: brightness(1.25); }
       #flower:disabled { filter: grayscale(0.8) brightness(0.8); cursor: default; }
     </style>

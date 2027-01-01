@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createBlink } from './blink';
 import { buildRig } from './rig';
 import { createTailGuard } from './tail';
+import { trim } from './trim';
 import type { Blocked } from '../camp/camp';
 import type { Ground } from '../mountain';
 import type { DragonShape } from './shapes';
@@ -51,6 +52,8 @@ export interface ArrowState {
 
 export async function loadDragon(shape: DragonShape) {
   const { scene: model } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/${shape.file}`);
+
+  if (shape.leftover) trim(model, shape.leftover);
 
   // Resize the model and put its feet on the floor, centered.
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -287,6 +290,26 @@ export async function loadDragon(shape: DragonShape) {
     return munch(dt);
   }
 
+  /** Moves as a friend's dragon does elsewhere, with steps and wings to match. */
+  function mimic(pose: { x: number; y: number; z: number; rx: number; ry: number; rz: number; flying: boolean }, dt: number): void {
+    const { position } = object;
+    const beforeX = position.x;
+    const beforeZ = position.z;
+    const ease = 1 - Math.exp(-12 * dt); // smooths the gaps between messages
+    position.x += (pose.x - position.x) * ease;
+    position.y += (pose.y - position.y) * ease;
+    position.z += (pose.z - position.z) * ease;
+    object.rotation.set(pose.rx, pose.ry, pose.rz);
+    const travelled = Math.hypot(position.x - beforeX, position.z - beforeZ);
+    flying = pose.flying;
+    state.cycle = (state.cycle + (flying ? 0 : travelled / unit) / cycleLength(shape.stride)) % 1;
+    state.strength = THREE.MathUtils.damp(state.strength, !flying && travelled > dt * 0.3 ? 1 : 0, 8, dt);
+    state.air = THREE.MathUtils.damp(state.air, flying ? 1 : 0, 2.5, dt);
+    state.time += dt;
+    animateWalk(rig, state);
+    blink?.(dt, false);
+  }
+
   // Water comes out of here. It follows the head.
   let mouth: THREE.Object3D | undefined;
   if (shape.mouth) {
@@ -295,7 +318,7 @@ export async function loadDragon(shape: DragonShape) {
     rig.head.add(mouth);
   }
 
-  return { object, mouth, moveTo, update, flip, lurk, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
+  return { object, mouth, mimic, moveTo, update, flip, lurk, chew, isChewing: () => food !== undefined, isAsleep: () => dozing > DOZE_AFTER, toggleFlight, isFlying: () => flying };
 }
 
 export type Dragon = Awaited<ReturnType<typeof loadDragon>>;

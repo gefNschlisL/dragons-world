@@ -7,9 +7,20 @@ export function createFlipButton() {
   button.disabled = true;
   document.body.appendChild(button);
 
+  const tip = document.createElement('div');
+  tip.id = 'flip-tip';
+  tip.dir = 'rtl';
+  tip.textContent = 'אפשר גם במקש R';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let fading = 0; // the timer that takes the tip away
+
   let pressed = false;
   button.addEventListener('click', () => {
     pressed = true;
+    tip.hidden = false;
+    clearTimeout(fading);
+    fading = window.setTimeout(() => (tip.hidden = true), 2500);
     button.blur(); // so that the keys keep working
   });
 

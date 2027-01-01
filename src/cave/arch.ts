@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../scenery/textures';
 
 const WIDTH = 2;
 const HEIGHT = 2.6;
@@ -13,7 +14,7 @@ export function createArch(color: string): THREE.Group {
     .lineTo(-WIDTH / 2, 0);
   const opening = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color }));
 
-  const stone = new THREE.MeshStandardMaterial({ color: '#5d5a58', roughness: 1, flatShading: true });
+  const stone = surface(new THREE.MeshStandardMaterial({ color: '#7a7674', roughness: 1, flatShading: true }), 'rock', 2, 2);
   const arch = new THREE.Group();
   arch.add(opening);
   // Boulders up the two sides and over the top.
