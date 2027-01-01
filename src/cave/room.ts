@@ -82,17 +82,30 @@ export function createRoom(onRoar: () => void) {
   exit.rotation.y = Math.PI;
   room.add(exit);
 
-  const { monster, size, watch, hit } = createMonster(onRoar);
+  const { monster, size, watch, hit, state, adopt } = createMonster(onRoar);
   monster.position.set(0, 0, -3.5); // opposite the way in
   const where = { x: 0, z: -3.5, radius: size, height: 3 };
   solids.push(where);
   room.add(monster);
   /** The monster walks, so its place among the solid things goes with it. */
-  const follow = (x: number, z: number, height: number): boolean => {
-    const attacking = watch(x, z, height);
+  const settle = (): void => {
     where.x = monster.position.x;
     where.z = monster.position.z;
+  };
+  const follow = (x: number, z: number, height: number): boolean => {
+    const attacking = watch(x, z, height);
+    settle();
     return attacking;
   };
-  return { room, solids, watch: follow, hit };
+  return {
+    room,
+    solids,
+    watch: follow,
+    hit,
+    state,
+    adopt: (...args: Parameters<typeof adopt>): void => {
+      adopt(...args);
+      settle();
+    },
+  };
 }

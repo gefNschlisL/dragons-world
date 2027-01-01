@@ -3,25 +3,35 @@ import type { Dragon } from '../dragon/dragon';
 import { createConnection } from './connection';
 import { createFriends } from './friends';
 import { createPanel } from './panel';
+import type { Shared } from './shared';
 
 const EVERY = 1 / 15; // seconds between messages
 
-/** Playing with friends: sends this dragon to them, and shows theirs. */
-export function createOnline(scene: THREE.Scene) {
+/** Playing with friends: one world, and everyone's dragon in it. */
+export function createOnline(scene: THREE.Scene, shared: Shared) {
   const friends = createFriends(scene);
   const panel = createPanel(
     () => connection.host(panel.showCode),
     (code) => connection.join(code),
   );
-  const connection = createConnection((message) => friends.hear(message.from, message.pose), friends.leave, panel.showStatus);
+  const connection = createConnection(
+    (message) => {
+      friends.hear(message.from, message.pose);
+      shared.take(message.world, message.host);
+    },
+    friends.leave,
+    panel.showStatus,
+  );
   let wait = 0;
 
-  return function update(dragon: Dragon | undefined, dt: number): void {
+  function update(dragon: Dragon | undefined, dt: number): void {
     friends.update(dt);
     wait -= dt;
     if (!dragon || wait > 0) return;
     wait = EVERY;
     const { position, rotation } = dragon.object;
-    connection.send({ x: position.x, y: position.y, z: position.z, rx: rotation.x, ry: rotation.y, rz: rotation.z, flying: dragon.isFlying() });
-  };
+    connection.send({ x: position.x, y: position.y, z: position.z, rx: rotation.x, ry: rotation.y, rz: rotation.z, flying: dragon.isFlying() }, shared.read());
+  }
+
+  return { update, dragons: friends.dragons };
 }

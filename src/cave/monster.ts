@@ -16,6 +16,9 @@ const HEIGHT = 3.3;
 const ROAR_EVERY = 5; // seconds of fighting between roars
 const ROAR = 1.4; // seconds one roar lasts
 
+/** The monster as friends share it. `led` = its place is meant, as its player is in the cave. */
+export type MonsterState = { led: boolean; x: number; z: number; heading: number; health: number };
+
 /** The cave's monster: a horned giant of black stone with fire in its cracks, that looks towards +z. */
 export function createMonster(onRoar: () => void) {
   const monster = new THREE.Group();
@@ -137,5 +140,19 @@ export function createMonster(onRoar: () => void) {
     return attacking;
   }
 
-  return { monster, size: SIZE, watch, hit };
+  const state = (led: boolean): MonsterState => ({ led, x: monster.position.x, z: monster.position.z, heading: monster.rotation.y, health: left });
+
+  /** Takes in a friend's monster: its wounds always, its place from the one who leads it. */
+  function adopt(other: MonsterState, follow: boolean): void {
+    left = Math.min(left, other.health);
+    if (left !== shown) health.set((shown = left));
+    if (!follow || !other.led) return;
+    const walked = Math.hypot(other.x - monster.position.x, other.z - monster.position.z);
+    stride += walked;
+    monster.position.x = other.x;
+    monster.position.z = other.z;
+    monster.rotation.y = other.heading;
+  }
+
+  return { monster, size: SIZE, watch, hit, state, adopt };
 }

@@ -55,6 +55,9 @@ function createAnimal(): THREE.Group {
   return animal;
 }
 
+/** Where each animal is: x, y, z and where it heads. */
+export type PreyState = number[][];
+
 /** Animals that run away from dragons. */
 export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked) {
   function place(animal: THREE.Object3D, hunters: Hunter[]): void {
@@ -120,5 +123,17 @@ export function createPrey(scene: THREE.Scene, ground: Ground, blocked: Blocked)
     }
   }
 
-  return { update, splash };
+  const state = (): PreyState => animals.map(({ object }) => [object.position.x, object.position.y, object.position.z, object.rotation.y]);
+
+  /** Puts the animals where a friend sees them. */
+  function adopt(places: PreyState): void {
+    places.forEach(([x, y, z, heading], i) => {
+      const animal = animals[i];
+      if (!animal) return;
+      animal.object.position.set(x!, y!, z!);
+      animal.object.rotation.y = animal.heading = heading!;
+    });
+  }
+
+  return { update, splash, state, adopt };
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seeded } from './random';
 import type { Ground } from '../mountain';
 import { isGrass } from './scenery';
 import { wettable } from './wetness';
@@ -44,13 +45,15 @@ export function addFlowers(scene: THREE.Scene, ground: Ground) {
   const places: THREE.Matrix4[][] = PETALS.map(() => []);
   const turn = new THREE.Quaternion(); // none: the wind is worked out in the world's directions
   const size = new THREE.Vector3();
+  const random = seeded(1);
+  const spread = (width: number) => (random() - 0.5) * width;
   for (let patch = 0; patch < PATCHES; patch++) {
-    const x = THREE.MathUtils.randFloatSpread(37);
-    const z = THREE.MathUtils.randFloatSpread(37);
+    const x = spread(37);
+    const z = spread(37);
     for (let i = 0; i < IN_PATCH; i++) {
-      const at = new THREE.Vector3(x + THREE.MathUtils.randFloatSpread(1.6), 0, z + THREE.MathUtils.randFloatSpread(1.6));
+      const at = new THREE.Vector3(x + spread(1.6), 0, z + spread(1.6));
       if (!isGrass(ground, at.x, at.z)) continue;
-      size.setScalar(0.8 + Math.random() * 0.4);
+      size.setScalar(0.8 + random() * 0.4);
       places[patch % PETALS.length]!.push(new THREE.Matrix4().compose(at, turn, size));
     }
   }
@@ -74,17 +77,38 @@ export function addFlowers(scene: THREE.Scene, ground: Ground) {
     return undefined;
   }
 
+  /** Takes a flower out of the grass. */
+  function clear(kind: number, i: number): void {
+    const { mesh, index } = spots[kind]![i]!;
+    eaten.add(places[kind]![i]!);
+    mesh.setMatrixAt(index, gone);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  const taken: string[] = []; // the names of the flowers that are gone, the same for all friends
+
   return {
+    eaten: (): string[] => taken,
+
+    /** Takes out the flowers that friends have eaten. */
+    remove(names: string[]): void {
+      for (const name of names) {
+        if (taken.includes(name)) continue;
+        const [kind, i] = name.split(':').map(Number) as [number, number];
+        taken.push(name);
+        clear(kind, i);
+      }
+    },
+
     near: (from: THREE.Vector3, reach: number): boolean => find(from, reach) !== undefined,
 
     /** Takes a flower out of the grass, and gives it back as something to chew. */
     pick(from: THREE.Vector3, reach: number): THREE.Object3D | undefined {
       const found = find(from, reach);
       if (!found) return undefined;
-      const { mesh, index } = spots[found.kind]![found.i]!;
-      eaten.add(places[found.kind]![found.i]!);
-      mesh.setMatrixAt(index, gone);
-      mesh.instanceMatrix.needsUpdate = true;
+      const { mesh } = spots[found.kind]![found.i]!;
+      taken.push(`${found.kind}:${found.i}`);
+      clear(found.kind, found.i);
       // Held by the stem, just under the petals.
       const geometry = mesh.geometry.clone().translate(0, -HEIGHT * 0.7, 0);
       return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true }));

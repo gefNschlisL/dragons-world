@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seeded } from './random';
 import type { Ground } from '../mountain';
 import { isGrass } from './scenery';
 import { wettable } from './wetness';
@@ -40,13 +41,14 @@ function createTuft(): THREE.BufferGeometry {
  */
 export function createGrass(scene: THREE.Scene, ground: Ground, floor: THREE.MeshLambertMaterial) {
   const places: THREE.Matrix4[] = [];
+  const random = seeded(2);
   const size = new THREE.Vector3();
   const turn = new THREE.Quaternion(); // none: the wind is worked out in the world's directions
   for (let x = -19.6; x < 19.6; x += SPACING) {
     for (let z = -19.6; z < 19.6; z += SPACING) {
-      const at = new THREE.Vector3(x + Math.random() * SPACING * 0.8, 0, z + Math.random() * SPACING * 0.8);
+      const at = new THREE.Vector3(x + random() * SPACING * 0.8, 0, z + random() * SPACING * 0.8);
       if (!isGrass(ground, at.x, at.z)) continue;
-      size.setScalar(0.7 + Math.random() * 0.6);
+      size.setScalar(0.7 + random() * 0.6);
       places.push(new THREE.Matrix4().compose(at, turn, size));
     }
   }
@@ -58,7 +60,7 @@ export function createGrass(scene: THREE.Scene, ground: Ground, floor: THREE.Mes
     const x = places[i]!.elements[12]!;
     const z = places[i]!.elements[14]!;
     const dry = THREE.MathUtils.smoothstep(Math.sin(x * 0.37 + Math.sin(z * 0.23) * 2) * Math.sin(z * 0.31 - x * 0.11), 0.1, 0.8);
-    const own = 0.85 + Math.random() * 0.3;
+    const own = 0.85 + random() * 0.3;
     mesh.setColorAt(index, shade.setRGB(own * (1 + dry * 0.5), own * (1 + dry * 0.08), own * (1 - dry * 0.3)));
   });
 

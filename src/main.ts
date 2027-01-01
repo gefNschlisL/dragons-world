@@ -12,6 +12,7 @@ import { createInput } from './input';
 import { createPointer } from './pointer';
 import { shine } from './dragon/shine';
 import { createOnline } from './online/online';
+import { createShared } from './online/shared';
 import { createFlipButton } from './flipButton';
 import { addMountain, type Ground } from './mountain';
 import { addFlowers, type Flowers } from './scenery/flowers';
@@ -105,7 +106,7 @@ for (const [shape, x] of [[waterDragon, 9]] as const) {
 }
 
 const selection = createSelection(renderer.domElement, camera, dragons);
-const updateOnline = createOnline(scene);
+const online = createOnline(scene, createShared({ sky: updateSky, camp, cave, flowers: () => flowers, prey: () => updatePrey }));
 const idle = { right: 0, forward: 0, rise: false };
 
 renderer.setAnimationLoop((time) => {
@@ -137,7 +138,7 @@ renderer.setAnimationLoop((time) => {
     if (!dragon.isFlying()) sweep(dragon.object.position, dt);
     if (dragon.mouth) updateWater(dt, chosen && input.spit, dragon.mouth);
   }
-  updateOnline(dragons[0], dt);
+  online.update(dragons[0], dt);
   const view = follow(dt);
   dry();
   updateSplashes(dt, dragons[0]?.object);
@@ -147,7 +148,7 @@ renderer.setAnimationLoop((time) => {
   updateWaterfall?.(dt);
   const { isNight, secondsLeft } = updateSky(view);
   updateClock(isNight, secondsLeft);
-  updatePrey?.update(dragons, dt);
+  updatePrey?.update([...dragons, ...online.dragons()], dt);
   sound.spit(input.spit && !!selection()?.mouth);
   const stats = updateStats(bites / 3, activity, burning); // a meal is three bites
   if (hungry && stats.food >= FULL) sound.fart(); // it has just eaten its fill

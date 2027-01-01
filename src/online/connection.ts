@@ -1,8 +1,9 @@
 import { Peer, type DataConnection } from 'peerjs';
+import type { World } from './shared';
 
 /** Where a player's dragon is, as it travels to the others. */
 export type Pose = { x: number; y: number; z: number; rx: number; ry: number; rz: number; flying: boolean };
-export type Message = { from: string; pose: Pose };
+export type Message = { from: string; host: boolean; pose: Pose; world: World };
 
 const PREFIX = 'dragons-world-'; // keeps our codes apart from other games on the same free server
 
@@ -62,8 +63,8 @@ export function createConnection(onMessage: (message: Message) => void, onLeave:
     joining.on('open', () => listen(joining.connect(PREFIX + code)));
   }
 
-  function send(pose: Pose): void {
-    for (const other of others) other.send({ from: me, pose } satisfies Message);
+  function send(pose: Pose, world: World): void {
+    for (const other of others) other.send({ from: me, host: hosting, pose, world } satisfies Message);
   }
 
   return { host, join, send };

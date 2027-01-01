@@ -121,10 +121,10 @@ export function createDayNight(world: World) {
   const direction = new THREE.Vector3(-0.25, 0.22, -1).normalize();
   sun.position.copy(direction).multiplyScalar(SKY_DISTANCE);
 
-  const start = Date.now();
+  let start = Date.now();
   const background = world.scene.background as THREE.Color;
 
-  return (camera: THREE.PerspectiveCamera) => {
+  const update = (camera: THREE.PerspectiveCamera) => {
     const seconds = (Date.now() - start) / 1000;
     const isNight = Math.floor(seconds / PHASE_SECONDS) % 2 === 1;
     // Fade from the previous phase at the start of each one (not at the start of the game).
@@ -144,4 +144,12 @@ export function createDayNight(world: World) {
     heavens.position.copy(camera.position);
     return { isNight, secondsLeft: PHASE_SECONDS - (seconds % PHASE_SECONDS) };
   };
+
+  return Object.assign(update, {
+    seconds: (): number => (Date.now() - start) / 1000,
+    /** Sets the clock to a friend's. */
+    sync(seconds: number): void {
+      start = Date.now() - seconds * 1000;
+    },
+  });
 }

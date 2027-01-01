@@ -20,7 +20,7 @@ export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: M
   door.rotation.y = DOOR.heading;
   scene.add(door);
 
-  const { room, solids, watch, hit } = createRoom(onRoar);
+  const { room, solids, watch, hit, state, adopt } = createRoom(onRoar);
   room.position.copy(ROOM);
   room.visible = false;
   scene.add(room);
@@ -134,5 +134,5 @@ export function createCave(scene: THREE.Scene, camera: THREE.Camera, controls: M
     return hurt;
   }
 
-  return { update, height, wet, holds };
+  return { update, height, wet, holds, state: () => state(inside), adopt };
 }

@@ -14,6 +14,9 @@ const FIRE = { x: 3, z: 3.6 }; // beside the door, so it does not stand in the w
 /** Is a walker stopped here, at this height? */
 export type Blocked = (x: number, z: number, y: number) => boolean;
 
+/** Where the camp stands. A later `built` replaces an earlier one; 0 = there is none. */
+export type CampState = { built: number; x: number; z: number; heading: number; burning: boolean };
+
 /** Logs, stones, flames and their light. */
 function createFire() {
   const wood = surface(new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 1, emissive: '#3a1200' }), 'wood', 2, 1);
@@ -70,7 +73,7 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
   // Hidden by size and not by `visible`, so that the light is always part of the scene.
   camp.scale.setScalar(0);
   scene.add(camp);
-  let built = false;
+  let built = 0; // when the camp went up, 0 = never
   let burning = false; // the fire of this camp; once wet it stays out
 
   /** Is there free flat grass for the tent and the fire? */
@@ -85,6 +88,33 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
     });
   }
 
+  function pitch(x: number, z: number, heading: number): void {
+    camp.position.set(x, 0, z);
+    camp.rotation.y = heading;
+    camp.scale.setScalar(1);
+    clearPlants(x, z, 3.4);
+    burning = true; // a new camp has a new fire
+    flames.forEach((flame) => (flame.visible = true));
+  }
+
+  function putOut(): void {
+    burning = false;
+    flames.forEach((flame) => (flame.visible = false));
+  }
+
+  function state(): CampState {
+    return { built, x: camp.position.x, z: camp.position.z, heading: camp.rotation.y, burning };
+  }
+
+  /** Takes in a friend's camp: a newer one, or water on this one's fire. */
+  function adopt(other: CampState): void {
+    if (other.built > built) {
+      built = other.built;
+      pitch(other.x, other.z, other.heading);
+    }
+    if (other.built === built && !other.burning && burning) putOut();
+  }
+
   function build(): void {
     button.blur(); // so that the keys keep working
     const near = dragon()?.position;
@@ -95,13 +125,8 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
         const x = near.x - Math.sin(angle) * distance;
         const z = near.z - Math.cos(angle) * distance;
         if (!fits(x, z, angle)) continue;
-        camp.position.set(x, 0, z);
-        camp.rotation.y = angle;
-        camp.scale.setScalar(1);
-        clearPlants(x, z, 3.4);
-        built = true;
-        burning = true; // a new camp has a new fire
-        flames.forEach((flame) => (flame.visible = true));
+        built = Date.now();
+        pitch(x, z, angle);
         return;
       }
     }
@@ -130,7 +155,7 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
 
   const inside = ({ x, y, z }: THREE.Vector3): boolean => {
     const at = fromTent(x, z);
-    return built && y < 1 && Math.abs(at.x) <= 1.2 && at.z >= -1.1 && at.z <= 1.5;
+    return built > 0 && y < 1 && Math.abs(at.x) <= 1.2 && at.z >= -1.1 && at.z <= 1.5;
   };
 
   const inFire = ({ x, y, z }: THREE.Vector3): boolean => {
@@ -142,8 +167,7 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
   function wet(x: number, z: number): void {
     const at = fromTent(x, z);
     if (!burning || Math.hypot(at.x - FIRE.x, at.z - FIRE.z) > 0.8) return;
-    burning = false;
-    flames.forEach((flame) => (flame.visible = false));
+    putOut();
   }
 
   let time = 0;
@@ -158,5 +182,5 @@ export function createCamp(scene: THREE.Scene, ground: () => Ground, dragon: () 
     light.intensity = burning ? 8 + Math.sin(time * 13) * 1.2 : 0;
   }
 
-  return { update, wet, blocked, inside, inFire };
+  return { update, wet, blocked, inside, inFire, state, adopt };
 }

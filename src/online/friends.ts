@@ -45,5 +45,8 @@ export function createFriends(scene: THREE.Scene) {
     }
   }
 
-  return { hear, leave, update };
+  /** The friends' dragons, for whatever runs away from dragons. */
+  const dragons = (): Dragon[] => [...friends.values()].flatMap((friend) => friend.dragon ?? []);
+
+  return { hear, leave, update, dragons };
 }
