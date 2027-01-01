@@ -22,12 +22,30 @@
       #home div { position: relative; width: 100vw; height: 100vh; background: center / 100% 100% no-repeat; }
       #home button { position: absolute; left: 27.9%; top: 67.6%; width: 44.3%; height: 17%; padding: 0; border: 0; border-radius: 12px; background: transparent; }
       #home button:hover { background: rgba(255, 240, 180, 0.15); }
-      /* The picture of this button has a white margin: show only the button itself. */
-      #home button.login { left: 27.9%; top: 85.5%; width: 44.3%; height: 17%; border-radius: 0; background: no-repeat 49.8% 49.6% / 121.1% 183.4%; clip-path: polygon(0 3%, 2% 0, 10% 0, 11% 3%, 89% 3%, 90% 0, 98% 0, 100% 3%, 100% 37%, 99.4% 40%, 99.4% 60%, 100% 63%, 100% 97%, 98% 100%, 90% 100%, 89% 97%, 11% 97%, 10% 100%, 2% 100%, 0 97%, 0 63%, 0.6% 60%, 0.6% 40%, 0 37%); }
+      #home button.login { left: 27.9%; top: 85.5%; width: 44.3%; height: 17%; }
       /* Moved up a little to make room below; the same picture behind fills the strip it leaves. */
       #home div { transform: translateY(-3vh); }
       #home { overflow: hidden; }
-      #home button.login:hover { filter: brightness(1.2); }
+      /* The picture has a white margin: only the round button is shown. Its middle, with the gear, is drawn again on top, to turn. */
+      #settings, #settings::after { background: var(--picture) center / 130.6% no-repeat; border-radius: 50%; }
+      #settings { position: fixed; top: 12px; left: 12px; z-index: 25; width: 72px; height: 72px; padding: 0; border: 0; }
+      #settings::after { content: ''; position: absolute; inset: 0; clip-path: circle(28.7%); }
+      #settings:hover::after { animation: turn 2s linear infinite; }
+      @keyframes turn { to { transform: rotate(360deg); } }
+      /* Pictures of buttons with a white margin: only the button itself is shown. */
+      button.painted { padding: 0; border: 0; border-radius: 0 !important; cursor: pointer; background-color: transparent !important; background-repeat: no-repeat !important; background-position: 49.8% 49.6% !important; background-size: 121.1% 183.4% !important; clip-path: polygon(0 3%, 2% 0, 10% 0, 11% 3%, 89% 3%, 90% 0, 98% 0, 100% 3%, 100% 37%, 99.4% 40%, 99.4% 60%, 100% 63%, 100% 97%, 98% 100%, 90% 100%, 89% 97%, 11% 97%, 10% 100%, 2% 100%, 0 97%, 0 63%, 0.6% 60%, 0.6% 40%, 0 37%); }
+      button.painted:hover { filter: brightness(1.2); }
+      button.painted[hidden] { display: none; }
+      /* What opens under the gear. */
+      #settings-menu { position: fixed; top: 92px; left: 12px; z-index: 25; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 104px); overflow-y: auto; }
+      #settings-menu > button { flex: none; width: 292px; height: 64px; }
+      #settings-menu form, #settings-menu div { display: flex; flex-direction: column; gap: 8px; width: 292px; box-sizing: border-box; padding: 12px; border-radius: 12px; background: rgba(20, 30, 50, 0.9); color: #fff; font: 16px sans-serif; text-align: center; }
+      #settings-menu[hidden], #settings-menu form[hidden], #settings-menu div[hidden] { display: none; }
+      #settings-menu label { display: flex; flex-direction: column; gap: 4px; }
+      #settings-menu p { margin: 0; }
+      #settings-menu input, #settings-menu form button, #settings-menu div button { font: 16px sans-serif; padding: 8px; border: 0; border-radius: 8px; }
+      #settings-menu form button, #settings-menu div button { background: #2f4f7f; color: #fff; }
+      #settings-menu div [data-yes] { background: #8a2530; }
       /* The pages for making a user and for logging in. Everything lies over the same thing in the picture. */
       .account { position: fixed; inset: 0; z-index: 20; background: #0d0f22; }
       .account form { position: relative; width: 100vw; height: 100vh; margin: 0; background: center / 100% 100% no-repeat; }

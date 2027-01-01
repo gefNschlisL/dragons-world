@@ -27,6 +27,29 @@ export async function createUser(name: string, password: string, again: string):
   return undefined;
 }
 
+/** Changes a user's name, and the password if one is written, or says why not. */
+export async function updateUser(name: string, newName: string, password: string, again: string): Promise<string | undefined> {
+  if (newName.length < 2) return 'שם משתמש צריך לפחות 2 אותיות';
+  if (password && password.length < 4) return 'סיסמה צריכה לפחות 4 תווים';
+  if (password !== again) return 'הסיסמאות לא זהות';
+  if (newName !== name && Object.hasOwn(read(), newName)) return 'השם הזה תפוס';
+  let user = read()[name]!;
+  if (password) {
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    user = { salt, hash: await fingerprint(password, salt) };
+  }
+  const users = read();
+  delete users[name];
+  localStorage.setItem(KEY, JSON.stringify({ ...users, [newName]: user }));
+  return undefined;
+}
+
+export function deleteUser(name: string): void {
+  const users = read();
+  delete users[name];
+  localStorage.setItem(KEY, JSON.stringify(users));
+}
+
 /** Checks a user who is already there, or says why not. */
 export async function login(name: string, password: string): Promise<string | undefined> {
   const users = read();

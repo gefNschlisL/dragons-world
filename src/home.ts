@@ -1,3 +1,5 @@
+import { paintedButton } from './paintedButton';
+
 /** The home page: the picture, with a button over the one painted in it, and another below. */
 export function showHome(onCreate: () => void, onLogin: () => void): void {
   const home = document.createElement('div');
@@ -16,9 +18,12 @@ export function showHome(onCreate: () => void, onLogin: () => void): void {
     return made;
   };
   button('יצירת משתמש', onCreate);
-  const login = button('התחברות', onLogin);
-  login.className = 'login';
-  login.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/login_button.webp)`;
+  const login = paintedButton('login_button', 'התחברות', () => {
+    home.remove();
+    onLogin();
+  });
+  login.classList.add('login');
+  picture.appendChild(login);
   home.appendChild(picture);
   document.body.appendChild(home);
 }

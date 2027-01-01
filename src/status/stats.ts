@@ -22,7 +22,7 @@ export function createStats() {
   const clamp = (value: number) => Math.max(0, Math.min(1, value));
   let last: number | undefined; // time stands still until the first call
 
-  return (meals: number, activity: Activity, burning: boolean) => {
+  const update = (meals: number, activity: Activity, burning: boolean) => {
     const now = Date.now();
     const seconds = (now - (last ?? now)) / 1000;
     last = now;
@@ -41,6 +41,9 @@ export function createStats() {
     }
     return stats;
   };
+
+  /** Goes on from where a saved game stopped. */
+  return Object.assign(update, { load: (saved: typeof stats): void => void Object.assign(stats, saved) });
 }
 
 export type Stats = ReturnType<ReturnType<typeof createStats>>;

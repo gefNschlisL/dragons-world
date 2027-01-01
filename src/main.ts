@@ -3,8 +3,10 @@ import { createCamera } from './camera';
 import { createCamp } from './camp/camp';
 import { createGameOver } from './gameOver';
 import { showHome } from './home';
+import { askedToLogin, createSettings } from './settings/settings';
 import { showSignup } from './account/signup';
 import { showLogin } from './account/login';
+import { createProgress } from './account/progress';
 import { createCave } from './cave/cave';
 import { createClock } from './clock';
 import { createDayNight } from './dayNight';
@@ -82,6 +84,7 @@ const updateFlowerButton = createFlowerButton();
 const flipPressed = createFlipButton();
 const sound = createSound();
 const showGameOver = createGameOver();
+const settings = createSettings();
 let dead = false;
 createPointer(sound.click);
 const readInput = createInput();
@@ -109,7 +112,9 @@ for (const [shape, x] of [[waterDragon, 9]] as const) {
 }
 
 const selection = createSelection(renderer.domElement, camera, dragons);
-const online = createOnline(scene, createShared({ sky: updateSky, camp, cave, flowers: () => flowers, prey: () => updatePrey }));
+const shared = createShared({ sky: updateSky, camp, cave, flowers: () => flowers, prey: () => updatePrey });
+const online = createOnline(scene, shared);
+let progress: ReturnType<typeof createProgress> | undefined; // of the user who is playing
 const idle = { right: 0, forward: 0, rise: false };
 
 // The game begins after the home page and the user.
@@ -161,12 +166,20 @@ const play = (): void => void renderer.setAnimationLoop((time) => {
   else if (stats.energy >= FULL) napping = false;
   updateStatusBars(stats, dragons[0]?.object, view);
   online.update(dragons[0], dt, stats, view);
+  if (flowers && dragons[0]) progress?.update(dragons[0].object, stats, dt);
   if (stats.health === 0) {
     dead = true;
+    progress?.forget();
     sound.spit(false);
     sound.lose();
     showGameOver();
   }
   renderer.render(scene, view);
 });
-showHome(() => showSignup(play), () => showLogin(play));
+const enter = (user: string): void => {
+  progress = createProgress(user, shared, updateStats.load);
+  settings.signedIn(progress);
+  play();
+};
+if (askedToLogin()) showLogin(enter);
+else showHome(() => showSignup(enter), () => showLogin(enter));

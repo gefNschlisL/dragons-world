@@ -3,7 +3,7 @@ import { showPage } from './page';
 import { createUser } from './users';
 
 /** The page for making a user. */
-export function showSignup(onEnter: () => void): void {
+export function showSignup(onEnter: (user: string) => void): void {
   showPage({
     kind: 'signup',
     fields: [

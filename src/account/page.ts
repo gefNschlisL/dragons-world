@@ -4,7 +4,7 @@ type Options = {
   fields: [name: string, type: 'text' | 'password', label: string][];
   /** What the main button does: resolves to the reason it did not work, if it did not. */
   submit: (value: (name: string) => string) => Promise<string | undefined>;
-  onDone: () => void;
+  onDone: (user: string) => void;
   /** The small button at the bottom, that leads to the other page. */
   onOther: () => void;
 };
@@ -33,7 +33,7 @@ export function showPage({ kind, fields, submit, onDone, onOther }: Options): vo
       return;
     }
     page.remove();
-    onDone();
+    onDone(value('user').trim());
   });
   page.querySelector('[data-other]')!.addEventListener('click', () => {
     page.remove();
