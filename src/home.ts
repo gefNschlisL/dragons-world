@@ -4,6 +4,7 @@ export function showHome(onCreate: () => void, onLogin: () => void): void {
   home.id = 'home';
   const picture = document.createElement('div');
   picture.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/home.webp)`;
+  home.style.background = `${picture.style.backgroundImage} center / 100% 100%`;
   const button = (label: string, go: () => void) => {
     const made = document.createElement('button');
     made.setAttribute('aria-label', label);

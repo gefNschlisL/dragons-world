@@ -23,7 +23,10 @@
       #home button { position: absolute; left: 27.9%; top: 67.6%; width: 44.3%; height: 17%; padding: 0; border: 0; border-radius: 12px; background: transparent; }
       #home button:hover { background: rgba(255, 240, 180, 0.15); }
       /* The picture of this button has a white margin: show only the button itself. */
-      #home button.login { left: 28%; top: 85.6%; width: 44%; height: 13%; border-radius: 0; background: no-repeat 49.8% 49.6% / 121.1% 183.4%; clip-path: polygon(0 3%, 2% 0, 10% 0, 11% 3%, 89% 3%, 90% 0, 98% 0, 100% 3%, 100% 37%, 99.4% 40%, 99.4% 60%, 100% 63%, 100% 97%, 98% 100%, 90% 100%, 89% 97%, 11% 97%, 10% 100%, 2% 100%, 0 97%, 0 63%, 0.6% 60%, 0.6% 40%, 0 37%); }
+      #home button.login { left: 27.9%; top: 85.5%; width: 44.3%; height: 17%; border-radius: 0; background: no-repeat 49.8% 49.6% / 121.1% 183.4%; clip-path: polygon(0 3%, 2% 0, 10% 0, 11% 3%, 89% 3%, 90% 0, 98% 0, 100% 3%, 100% 37%, 99.4% 40%, 99.4% 60%, 100% 63%, 100% 97%, 98% 100%, 90% 100%, 89% 97%, 11% 97%, 10% 100%, 2% 100%, 0 97%, 0 63%, 0.6% 60%, 0.6% 40%, 0 37%); }
+      /* Moved up a little to make room below; the same picture behind fills the strip it leaves. */
+      #home div { transform: translateY(-3vh); }
+      #home { overflow: hidden; }
       #home button.login:hover { filter: brightness(1.2); }
       /* The pages for making a user and for logging in. Everything lies over the same thing in the picture. */
       .account { position: fixed; inset: 0; z-index: 20; background: #0d0f22; }
